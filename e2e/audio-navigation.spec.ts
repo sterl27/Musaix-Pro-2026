@@ -10,6 +10,12 @@ test('one real player survives Studio and Canvas navigation',async({page})=>{
  const before=await page.locator('audio').evaluate((a:HTMLAudioElement)=>a.currentTime);
  await page.getByRole('navigation',{name:'Workspace'}).getByRole('link',{name:'Studio',exact:true}).click();
  await expect(page.getByRole('heading',{name:'Musaix Pro'})).toBeVisible();
+ const headerPlayer = page.getByRole('region', { name: 'Audio player' });
+ await expect(headerPlayer).toHaveClass(/studio-player/);
+ await expect(headerPlayer.getByRole('button', { name: 'Pause', exact: true })).toBeVisible();
+ await expect(headerPlayer.getByRole('slider', { name: 'Seek', exact: true })).toBeVisible();
+ expect(await headerPlayer.evaluate(node => getComputedStyle(node).position)).not.toBe('fixed');
+ expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
  await page.getByRole('link',{name:'Canvas',exact:true}).click();
  await expect(page.getByRole('heading',{name:'Canvas',exact:true})).toBeVisible();
  expect(await page.evaluate(()=>document.querySelector('audio')===(window as unknown as {testAudio:HTMLAudioElement}).testAudio)).toBe(true);

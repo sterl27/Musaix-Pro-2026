@@ -33,7 +33,7 @@ test('2-Track recorder: sequencer, count-in take, MP3 beat detection, mix + MIDI
   const out = (name: string) => info.outputPath(name);
 
   await page.goto('/studio');
-  // Existing studio is intact and the recorder is mounted below it.
+  // Recorder is integrated in the console; advanced settings remain accessible.
   await expect(page.getByRole('heading', { name: 'Musaix Pro' })).toBeVisible();
   const studio = page.getByTestId('two-track');
   await studio.scrollIntoViewIfNeeded();
@@ -66,6 +66,7 @@ test('2-Track recorder: sequencer, count-in take, MP3 beat detection, mix + MIDI
   expect(readWav(out('take.wav')).peak).toBeGreaterThan(0.001); // fake mic beep was captured
 
   // Preset + MIDI + Bridge JSON.
+  await page.locator('.studio-settings summary').click();
   await page.getByTestId('preset').selectOption({ index: 2 });
   expect((await download(page, () => page.getByTestId('midi').click(), out('beat.mid')))).toMatch(/\.mid$/);
   expect(fs.readFileSync(out('beat.mid')).toString('ascii', 0, 4)).toBe('MThd');

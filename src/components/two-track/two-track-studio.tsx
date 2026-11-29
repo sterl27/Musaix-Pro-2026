@@ -1,5 +1,6 @@
 'use client';
 import Link from 'next/link';
+import { GlobalPlayer } from '@/components/audio/global-player';
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { CloudUpload, Download, FileAudio, Mic, Music2, Play, RefreshCw, Square, Upload } from 'lucide-react';
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -17,17 +18,17 @@ import { audioExt, fmtTime, peaksOf, safeTag } from '@/lib/two-track/audio-file'
 
 const LS_KEY = 'musaix-studio:two-track:v1';
 
-// Audioweaver palette (matches /studio) for <canvas> drawing.
-const C = { bg: '#0b0b0a', grid: '#3c332b', fg: '#eee2cd', muted: '#8f7b67', amber: '#ffb26f', pad: '#b6ff83', ok: '#74ff67', warn: '#f0a765', danger: '#d94e4e' };
+// Liquid Noir palette shared by the live meters and waveforms.
+const C = { bg: '#05070c', grid: '#263045', fg: '#e4eaf5', muted: '#92a0b8', amber: '#00f0ff', pad: '#8b5cf6', ok: '#00f0ff', warn: '#c084fc', danger: '#f43f8e' };
 
-const btn = 'inline-flex items-center gap-1.5 rounded-md border border-[#5a4738] px-3 py-1.5 text-[11px] font-black uppercase tracking-widest text-[#ffb26f] transition hover:bg-[#ffb26f] hover:text-black disabled:pointer-events-none disabled:opacity-40';
-const btnOn = 'border-[#ffb26f] bg-[#ffb26f] text-black';
-const btnPrimary = 'border-[#ffb26f] bg-[#ffb26f] text-black hover:bg-[#ffd19d]';
-const field = 'rounded-md border border-[#2d2927] bg-black/70 px-2 py-1 text-sm text-[#eee2cd] focus:border-[#ffb26f] focus:outline-hidden disabled:opacity-50';
-const label = 'flex items-center gap-2 text-[10px] font-black uppercase tracking-[0.2em] text-[#cdb8a1]';
-const range = 'accent-[#ffb26f]';
-const panel = 'rounded-md border border-[#514334] bg-[#171514]/92 p-4';
-const heading = 'text-sm font-black uppercase tracking-wide text-[#cdb8a1]';
+const btn = 'inline-flex items-center gap-1.5 rounded-md border border-[#34425c] px-3 py-1.5 text-[11px] font-black uppercase tracking-widest text-[#00f0ff] transition hover:bg-[#00f0ff] hover:text-black disabled:pointer-events-none disabled:opacity-40';
+const btnOn = 'border-[#00f0ff] bg-[#00f0ff] text-black';
+const btnPrimary = 'border-[#00f0ff] bg-[#00f0ff] text-black hover:bg-[#a5faff]';
+const field = 'rounded-md border border-[#263045] bg-black/70 px-2 py-1 text-sm text-[#e4eaf5] focus:border-[#00f0ff] focus:outline-hidden disabled:opacity-50';
+const label = 'flex items-center gap-2 text-[10px] font-black uppercase tracking-[0.2em] text-[#b1bed2]';
+const range = 'studio-range accent-[#00f0ff]';
+const panel = 'studio-panel rounded-xl border border-white/10 bg-white/[0.03] p-3 backdrop-blur-md';
+const heading = 'text-sm font-black uppercase tracking-wide text-[#b1bed2]';
 
 interface LoadedBeat { buffer: AudioBuffer; name: string; blob: Blob; ext: string; savedId: string | null; peaks: Float32Array }
 type CloudState = 'unconfigured' | 'signed-out' | 'signed-in';
@@ -63,6 +64,7 @@ export function TwoTrackStudio() {
   const [exportReps, setExportReps] = useState(2);
   const [busy, setBusy] = useState('');
   const [presetId, setPresetId] = useState('');
+  const [patchQuery, setPatchQuery] = useState('');
   const preset = PRESETS.find(x => x.preset_id === presetId);
   const [beatMode, setBeatMode] = useState<BeatMode>('seq');
   const [beat, setBeat] = useState<LoadedBeat | null>(null);
@@ -334,7 +336,7 @@ export function TwoTrackStudio() {
     } catch (err) { setBeatInfo(`Couldn't decode ${name}: ${(err as Error).message}`); return false; }
   };
   const onFiles = (files: FileList | null) => { const f = files?.[0]; if (f && !recLocked) void loadBeatBlob(f, f.name); };
-  const tap = () => { const v = tapper.current.tap(); if (v && v >= 40 && v <= 240) { setBeatBpm(v); setBeatInfo(`Tap tempo: ${v} BPM`); } };
+  const tap = () => { const v = tapper.current.tap(); if (v && v >= 40 && v <= 240) { if (audioMode) setBeatBpm(v); else setBpm(v); setBeatInfo(`Tap tempo: ${v} BPM`); setStatus(`Tap tempo: ${v} BPM`); } };
   const setOffsetFromWave = (ev: MouseEvent<HTMLCanvasElement>) => {
     if (!beat || recLocked) return;
     const r = ev.currentTarget.getBoundingClientRect();
@@ -401,37 +403,40 @@ export function TwoTrackStudio() {
   const recording = recState === 'recording' || recState === 'finishing';
 
   return (
-    <section id="two-track" aria-labelledby="two-track-title" data-testid="two-track" className="scroll-mt-4 rounded-md border border-[#514334] bg-[#11100f]/88 p-5 shadow-[inset_0_0_45px_rgba(255,255,255,0.02)]">
-      <header className="flex flex-wrap items-center justify-between gap-4 border-b border-[#4a3d31] pb-4">
-        <div className="flex items-baseline gap-4">
-          <h2 id="two-track-title" className="text-2xl font-black uppercase tracking-tight text-[#ffb26f]">2-Track Recorder</h2>
-          <span className="text-[10px] font-black uppercase tracking-[0.3em] text-[#8f7b67]">Beat · Vocal take · Synced count-in</span>
+    <section id="two-track" aria-labelledby="two-track-title" data-testid="two-track" className="studio-shell">
+      <header className="studio-header">
+        <div className="studio-brand"><Link href="/" aria-label="Musaix home"><h1>Musaix <b>Pro</b></h1></Link>
+          <h2 id="two-track-title" className="studio-recorder-title">2-Track Recorder</h2>
+
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <button type="button" onClick={() => void togglePlay()} title="Play / Stop (Space)" data-testid="play" aria-pressed={playing} className={cn(btn, 'px-4 py-2 text-xs', playing && btnOn)}>
             {playing ? <Square className="h-4 w-4" /> : <Play className="h-4 w-4" />}{playing ? 'Stop' : 'Play'}
           </button>
           <button type="button" onClick={() => void doRecord()} title="Record take (R)" data-testid="rec" aria-pressed={recState !== 'idle'}
-            className={cn(btn, 'border-[#d94e4e] px-4 py-2 text-xs text-[#ff8a7a] hover:bg-[#d94e4e] hover:text-black', recState === 'armed' && 'animate-pulse bg-[#d94e4e]/40 text-[#ffe0d8]', recording && 'bg-[#d94e4e] text-black')}>
+            className={cn(btn, 'border-[#f43f8e] px-4 py-2 text-xs text-[#f9a8d4] hover:bg-[#f43f8e] hover:text-black', recState === 'armed' && 'animate-pulse bg-[#f43f8e]/40 text-[#fce7f3]', recording && 'bg-[#f43f8e] text-black')}>
             <span aria-hidden>●</span>{recState === 'idle' ? 'Rec' : recState === 'armed' ? 'Armed' : 'Rec…'}
           </button>
-          <span className="min-w-18 rounded-md border border-[#2d2927] bg-black/70 px-3 py-1.5 text-center font-mono text-lg font-bold text-[#f3dfb9]" aria-label="Position (bar.beat)">{posText}</span>
-          <span role="status" data-testid="status" className={cn('min-w-48 text-xs font-bold uppercase tracking-wider', recState === 'idle' ? 'text-[#9c8876]' : 'text-[#ff8a7a]')}>{status}</span>
+        <label className={label} title={audioMode ? 'Tempo of the audio beat (the transport follows it)' : 'Sequencer tempo'}>BPM
+          <input className={cn(field, 'w-20')} type="number" min={40} max={240} step={audioMode ? 0.01 : 1} value={effBpm} disabled={recLocked} data-testid="bpm"
+            onChange={e => { const v = Math.max(40, Math.min(240, +e.target.value || 92)); if (audioMode) setBeatBpm(v); else setBpm(v); }} />
+
+        </label>
+          <span className="min-w-18 rounded-md border border-[#263045] bg-black/70 px-3 py-1.5 text-center font-mono text-lg font-bold text-[#a5faff]" aria-label="Position (bar.beat)">{posText}</span>
+          <span role="status" data-testid="status" className={cn('studio-status text-xs font-bold uppercase tracking-wider', recState === 'idle' ? 'text-[#92a0b8]' : 'text-[#f9a8d4]')}>{status}</span>
         </div>
+        <nav aria-label="Studio navigation"><Link href="/canvas">Canvas</Link><Link href="/research">Research</Link><Link href="/audio">Library</Link></nav>
+        <GlobalPlayer inline />
       </header>
 
-      <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-3">
+      <details className="studio-settings"><summary>Session settings · tempo, groove &amp; count-in</summary><div className="studio-settings-fields">
         <label className={label} title="MUSAIX style presets: sets BPM, swing and a starter groove">Style
           <select className={field} value={presetId} disabled={recLocked} onChange={e => applyPreset(e.target.value)} data-testid="preset">
             <option value="">(none)</option>
             {PRESETS.map(pr => <option key={pr.preset_id} value={pr.preset_id}>{pr.display_name} · {pr.tempo}</option>)}
           </select>
         </label>
-        <label className={label} title={audioMode ? 'Tempo of the audio beat (the transport follows it)' : 'Sequencer tempo'}>BPM
-          <input className={cn(field, 'w-20')} type="number" min={40} max={240} step={audioMode ? 0.01 : 1} value={effBpm} disabled={recLocked} data-testid="bpm"
-            onChange={e => { const v = Math.max(40, Math.min(240, +e.target.value || 92)); if (audioMode) setBeatBpm(v); else setBpm(v); }} />
-          <input className={range} aria-label="Tempo slider" type="range" min={40} max={240} value={effBpm} disabled={recLocked || audioMode} onChange={e => setBpm(+e.target.value)} />
-        </label>
+        <label className={label}>Tempo <input className={range} aria-label="Tempo slider" type="range" min={40} max={240} value={effBpm} disabled={recLocked || audioMode} onChange={e => setBpm(+e.target.value)} /></label>
         <label className={label}>Swing <input className={range} type="range" min={0} max={0.6} step={0.01} value={swing} onChange={e => setSwing(+e.target.value)} /></label>
         <label className={label}>Loop
           <select className={field} value={loopBars} disabled={recLocked} onChange={e => setLoopBars(+e.target.value)}>
@@ -442,21 +447,98 @@ export function TwoTrackStudio() {
         <Check checked={metro} onChange={setMetro}>Metronome</Check>
         <Check checked={metroRec} onChange={setMetroRec}>Click while recording</Check>
       </div>
+      </details>
       {preset && (
-        <p className="mt-3 text-xs text-[#9c8876]" title={preset.canonical_prompt}>
-          <b className="text-[#eee2cd]">{preset.display_name}</b> · {preset.tagline} · {preset.default_family.replace('_', ' ')} · {preset.drums}
+        <p className="studio-preset-note" title={preset.canonical_prompt}>
+          <b className="text-[#e4eaf5]">{preset.display_name}</b> · {preset.tagline} · {preset.default_family.replace('_', ' ')} · {preset.drums}
         </p>
       )}
 
-      <div className="mt-5 grid gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
-        <div className="flex min-w-0 flex-col gap-5">
+      <div className="studio-workspace">
+        <aside className="studio-left" aria-label="Patches and library">
+          <section className={cn(panel, 'studio-patches')} aria-label="AudioWeaver Patch Browser">
+            <h3 className={heading}>AudioWeaver patches</h3>
+            <p className="studio-note">Groove presets · local engine</p>
+            <input aria-label="Search patches" placeholder="Filter grooves…" className={field} value={patchQuery} onChange={e => setPatchQuery(e.target.value)} />
+            <div className="studio-patch-list">
+              {PRESETS.filter(pr => `${pr.display_name} ${pr.tagline}`.toLowerCase().includes(patchQuery.toLowerCase())).map(pr => <button key={pr.preset_id} type="button" disabled={recLocked} aria-pressed={presetId === pr.preset_id} onClick={() => applyPreset(pr.preset_id)}><strong>{pr.display_name}</strong><span>{pr.tempo} BPM · {pr.tagline}</span></button>)}
+              {!PRESETS.some(pr => `${pr.display_name} ${pr.tagline}`.toLowerCase().includes(patchQuery.toLowerCase())) && <p className="studio-note">No matching grooves.</p>}
+            </div>
+          </section>
+          <section className={panel} aria-label="Linked agents"><h3 className={heading}>Linked agents</h3><div className="studio-agents">{['YouTube Music', 'Spotify', 'SoundCloud'].map(service => <span key={service}>{service}<small>Not connected</small></span>)}</div></section>
+          <section aria-label="Studio library" className={panel} data-testid="cloud">
+            <div className="flex items-center justify-between">
+              <h3 className={heading}>Studio library</h3>
+              {cloud === 'signed-in' && <button type="button" className={btn} onClick={() => void refresh()} disabled={cloudBusy} aria-label="Refresh library"><RefreshCw className="h-3.5 w-3.5" /></button>}
+            </div>
+            {cloud === 'unconfigured' && <p className="mt-2 text-xs text-[#92a0b8]" data-testid="cloud-msg">Cloud library isn&apos;t configured for this deployment. Recording, playback and exports work locally.</p>}
+            {cloud === 'signed-out' && (
+              <p className="mt-2 text-xs text-[#92a0b8]" data-testid="cloud-msg">
+                <Link href="/sign-in?next=/studio" className="font-black uppercase tracking-widest text-[#00f0ff] hover:underline">Sign in</Link> to save takes and beats to your private library.
+              </p>
+            )}
+            {cloud === 'signed-in' && (
+              <>
+                <div className="mt-3 flex gap-2">
+                  <input className={cn(field, 'min-w-0 flex-1')} data-testid="take-name" placeholder="Take name (optional)" value={takeName} maxLength={120} onChange={e => setTakeName(e.target.value)} />
+                  <button type="button" className={cn(btn, btnPrimary)} onClick={() => void saveTake()} disabled={recLocked || !take || cloudBusy} data-testid="save-take"><CloudUpload className="h-3.5 w-3.5" />Save take</button>
+                </div>
+                <div className="mt-2 flex gap-2">
+                  <input className={cn(field, 'min-w-0 flex-1')} data-testid="beat-name-input" placeholder="Beat name" value={beatName} maxLength={120} onChange={e => setBeatName(e.target.value)} disabled={!beat} />
+                  <button type="button" className={btn} onClick={() => void saveBeat()} disabled={!beat || recLocked || !!beat?.savedId || cloudBusy} data-testid="save-beat"
+                    title="Uploads the beat to your private library. Only upload beats you own or have licensed.">{beat?.savedId ? 'Beat saved' : 'Save beat'}</button>
+                </div>
+                {cloudMsg && <p className="mt-2 text-xs text-[#92a0b8]" role="status" data-testid="cloud-msg">{cloudMsg}</p>}
+                <h4 className="mt-4 text-[10px] font-black uppercase tracking-[0.2em] text-[#92a0b8]">Beats</h4>
+                <ul className="mt-1 divide-y divide-[#263045] border-y border-[#263045]" data-testid="beat-list">
+                  {beats.length === 0 && <li className="py-2 text-xs text-[#92a0b8]">No saved beats yet.</li>}
+                  {beats.map(b => {
+                    const m = beatMeta(b);
+                    return (
+                      <li key={b.id} className="flex items-center gap-3 py-2">
+                        <span className="min-w-0 flex-1"><span className="block truncate text-sm font-bold text-[#e4eaf5]">{b.title}</span>
+                          <span className="text-[11px] text-[#92a0b8]">{Number(b.tempo_bpm)} BPM · {fmtTime(Number(b.duration_sec) || 0)} · downbeat {m.offset.toFixed(3)}s{m.loopBars ? ` · loop ${m.loopBars}` : ''}</span></span>
+                        <button type="button" className={btn} onClick={() => void loadBeatRow(b)} disabled={recLocked || cloudBusy}>Load</button>
+                      </li>
+                    );
+                  })}
+                </ul>
+                <h4 className="mt-4 text-[10px] font-black uppercase tracking-[0.2em] text-[#92a0b8]">Takes</h4>
+                <ul className="mt-1 divide-y divide-[#263045] border-y border-[#263045]" data-testid="cloud-list">
+                  {takes.length === 0 && <li className="py-2 text-xs text-[#92a0b8]">No saved takes yet.</li>}
+                  {takes.map(t => {
+                    const m = takeMeta(t); const linked = m.beatTrackId ? beats.find(b => b.id === m.beatTrackId) : undefined;
+                    return (
+                      <li key={t.id} className="flex items-center gap-2 py-2">
+                        <span className="min-w-0 flex-1"><span className="block truncate text-sm font-bold text-[#e4eaf5]">{t.title}</span>
+                          <span className="text-[11px] text-[#92a0b8]">{Number(t.tempo_bpm)} BPM · {m.bars} bars{m.beatTrackId ? ` · beat: ${linked?.title ?? 'linked'}` : ''} · {new Date(t.created_at).toLocaleDateString()}</span></span>
+                        <button type="button" className={btn} onClick={() => playInPlayer(t)} aria-label={`Play ${t.title} in the player`}><Play className="h-3.5 w-3.5" /></button>
+                        <button type="button" className={btn} onClick={() => void loadTakeRow(t)} disabled={recLocked || cloudBusy}>Load</button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </>
+            )}
+          </section>
+        </aside>
+        <div className="studio-center">
+          <section className={panel} aria-label="Performance controls">
+            <div className="studio-performance-title"><h3 className={heading}>Performance controls</h3><span>LIVE TELEMETRY</span></div>
+            <div className="studio-meters"><label>MASTER<canvas ref={masterRef} width={480} height={12} aria-label="Master level meter" /></label><label>MIC INPUT<canvas ref={micRef} width={480} height={12} aria-label="Mic level meter" /></label></div>
+            <div className="studio-pads" role="group" aria-label="Performance pads">
+              <button type="button" disabled={recLocked} onClick={tap} title="Tap four or more times to set tempo">TAP</button>
+              <button type="button" disabled={recLocked} aria-pressed={beatMode === 'seq'} onClick={() => setBeatMode('seq')}>SEQ</button>
+              {['PERC', 'SYNTH', 'FX'].map(pad => <button key={pad} type="button" disabled title="Not available in the current engine">{pad}<small>SOON</small></button>)}
+            </div>
+          </section>
           {/* Track 1: beat */}
-          <section aria-label="Track 1 beat" className={cn(panel, dragOver && 'border-[#ffb26f]')}
+          <section aria-label="Track 1 beat" className={cn(panel, dragOver && 'border-[#00f0ff]')}
             onDragOver={e => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); setDragOver(true); } }}
             onDragLeave={() => setDragOver(false)}
             onDrop={e => { e.preventDefault(); setDragOver(false); onFiles(e.dataTransfer.files); }}>
             <div className="flex flex-wrap items-center gap-3">
-              <h3 className={heading}><span className="mr-2 rounded-sm border border-[#ffb26f] px-1.5 text-[#ffb26f]">1</span>Beat</h3>
+              <h3 className={heading}><span className="mr-2 rounded-sm border border-[#00f0ff] px-1.5 text-[#00f0ff]">1</span>Beat</h3>
               <div className="flex" role="radiogroup" aria-label="Beat source">
                 <button type="button" role="radio" aria-checked={beatMode === 'seq'} className={cn(btn, 'rounded-r-none', beatMode === 'seq' && btnOn)} disabled={recLocked} onClick={() => setBeatMode('seq')} data-testid="mode-seq">Step sequencer</button>
                 <button type="button" role="radio" aria-checked={beatMode === 'audio'} className={cn(btn, '-ml-px rounded-l-none', beatMode === 'audio' && btnOn)} disabled={recLocked} onClick={() => setBeatMode('audio')} data-testid="mode-audio">Audio beat</button>
@@ -469,7 +551,7 @@ export function TwoTrackStudio() {
               ) : (
                 <>
                   <button type="button" className={btn} disabled={recLocked} onClick={() => fileInput.current?.click()}><Upload className="h-3.5 w-3.5" />{beat ? 'Replace file' : 'Choose file'}</button>
-                  {beat && <span className="rounded-md border border-[#3d3128] px-2 py-1 text-xs text-[#cdb8a1]" data-testid="beat-name">{beat.name} · {fmtTime(beat.buffer.duration)}{beat.savedId ? ' · saved' : ''}</span>}
+                  {beat && <span className="rounded-md border border-[#263045] px-2 py-1 text-xs text-[#b1bed2]" data-testid="beat-name">{beat.name} · {fmtTime(beat.buffer.duration)}{beat.savedId ? ' · saved' : ''}</span>}
                 </>
               )}
               <input ref={fileInput} type="file" hidden accept="audio/mpeg,audio/mp3,.mp3,audio/wav,.wav,audio/mp4,audio/x-m4a,.m4a,audio/ogg,.ogg,audio/aac,.aac"
@@ -478,27 +560,27 @@ export function TwoTrackStudio() {
 
             {beatMode === 'seq' ? (
               <div className="mt-4 overflow-x-auto" role="grid" aria-label="Step sequencer">
-                <div className="grid min-w-[640px] grid-cols-[64px_repeat(16,minmax(0,1fr))] gap-1">
+                <div className="grid min-w-[380px] grid-cols-[48px_repeat(16,minmax(0,1fr))] gap-1">
                   <span />
-                  {Array.from({ length: STEPS }, (_, i) => <span key={i} className={cn('mx-auto h-1.5 w-1.5 rounded-full', pos.step === i && pos.bar >= 0 ? 'bg-[#74ff67] shadow-[0_0_8px_#74ff67]' : 'bg-[#3c332b]')} />)}
+                  {Array.from({ length: STEPS }, (_, i) => <span key={i} className={cn('mx-auto h-1.5 w-1.5 rounded-full', pos.step === i && pos.bar >= 0 ? 'bg-[#00f0ff] shadow-[0_0_8px_#00f0ff]' : 'bg-[#263045]')} />)}
                   {DRUMS.map(d => (
                     <div key={d.id} role="row" className="contents">
-                      <span className="self-center text-[10px] font-black uppercase tracking-widest text-[#cdb8a1]">{d.name}</span>
+                      <span className="self-center text-[10px] font-black uppercase tracking-tight text-[#b1bed2]" title={d.name}>{d.id === 'chh' ? 'C. HAT' : d.id === 'ohh' ? 'O. HAT' : d.name}</span>
                       {pattern[d.id].map((on, i) => (
                         <button type="button" key={i} data-testid={`cell-${d.id}-${i}`} aria-label={`${d.name} step ${i + 1}`} aria-pressed={on} onClick={() => toggleCell(d.id, i)}
-                          className={cn('h-8 rounded-sm border transition', on ? 'border-[#ead28f] bg-[#b6ff83] shadow-[0_0_12px_rgba(223,255,135,0.35)]' : Math.floor(i / 4) % 2 ? 'border-[#3c332b] bg-[#24201b] hover:bg-[#2f2923]' : 'border-[#3c332b] bg-[#161412] hover:bg-[#241f1a]',
-                            pos.step === i && pos.bar >= 0 && 'outline-solid outline-1 outline-[#ffb26f]')} />
+                          className={cn('h-7 rounded-sm border transition', on ? 'border-[#a78bfa] bg-[#8b5cf6] shadow-[0_0_12px_rgba(139,92,246,0.3)]' : Math.floor(i / 4) % 2 ? 'border-[#263045] bg-[#161e30] hover:bg-[#202d46]' : 'border-[#263045] bg-[#0a0e17] hover:bg-[#162039]',
+                            pos.step === i && pos.bar >= 0 && 'outline-solid outline-1 outline-[#00f0ff]')} />
                       ))}
                     </div>
                   ))}
                 </div>
               </div>
             ) : !beat ? (
-              <button type="button" className={cn('mt-4 w-full rounded-md border border-dashed border-[#5a4738] p-8 text-center text-sm text-[#cdb8a1] hover:border-[#ffb26f]', dragOver && 'border-[#ffb26f] bg-[#ffb26f]/10')} onClick={() => fileInput.current?.click()} data-testid="drop">
-                <FileAudio className="mx-auto mb-2 h-6 w-6 text-[#ffb26f]" />
+              <button type="button" className={cn('mt-4 w-full rounded-md border border-dashed border-[#34425c] p-8 text-center text-sm text-[#b1bed2] hover:border-[#00f0ff]', dragOver && 'border-[#00f0ff] bg-[#00f0ff]/10')} onClick={() => fileInput.current?.click()} data-testid="drop">
+                <FileAudio className="mx-auto mb-2 h-6 w-6 text-[#00f0ff]" />
                 Drop an MP3 / WAV / M4A / OGG beat here, or click to choose a file.
-                <span className="mt-1 block text-xs text-[#8f7b67]">Decoded in your browser. Nothing is uploaded unless you press “Save beat”.</span>
-                {beatInfo && <span className="mt-1 block text-xs text-[#9c8876]">{beatInfo}</span>}
+                <span className="mt-1 block text-xs text-[#92a0b8]">Decoded in your browser. Nothing is uploaded unless you press “Save beat”.</span>
+                {beatInfo && <span className="mt-1 block text-xs text-[#92a0b8]">{beatInfo}</span>}
               </button>
             ) : (
               <>
@@ -524,8 +606,8 @@ export function TwoTrackStudio() {
                   )}
                 </div>
                 <canvas ref={beatWaveRef} width={1200} height={110} onClick={setOffsetFromWave} aria-label="Beat waveform: click sets downbeat, shift-click sets loop start"
-                  title="Click: set downbeat · Shift-click: set loop start bar" className="mt-3 h-[110px] w-full cursor-crosshair rounded-md border border-[#3d3128]" />
-                <p className="mt-2 text-xs text-[#9c8876]" data-testid="beat-info">{beatInfo}</p>
+                  title="Click: set downbeat · Shift-click: set loop start bar" className="mt-3 h-[110px] w-full cursor-crosshair rounded-md border border-[#263045]" />
+                <p className="mt-2 text-xs text-[#92a0b8]" data-testid="beat-info">{beatInfo}</p>
               </>
             )}
           </section>
@@ -533,16 +615,16 @@ export function TwoTrackStudio() {
           {/* Track 2: recording */}
           <section aria-label="Track 2 recording" className={panel}>
             <div className="flex flex-wrap items-center gap-3">
-              <h3 className={heading}><span className="mr-2 rounded-sm border border-[#d94e4e] px-1.5 text-[#ff8a7a]">2</span>Rec</h3>
+              <h3 className={heading}><span className="mr-2 rounded-sm border border-[#f43f8e] px-1.5 text-[#f9a8d4]">2</span>Rec</h3>
               <button type="button" className={btn} onClick={() => void enableMic()}><Mic className="h-3.5 w-3.5" />{micName ? 'Mic ✓' : 'Enable mic'}</button>
               <Check checked={monitor} onChange={setMonitor} title="Hear the mic live (use headphones!)">Monitor</Check>
               <label className={label} title="Shifts the take earlier to compensate for round-trip latency; re-trims the last take live">Latency
-                <input className={range} type="range" min={0} max={400} step={1} value={latency} onChange={e => setLatency(+e.target.value)} /><span className="w-12 text-[#eee2cd]">{latency} ms</span></label>
+                <input className={range} type="range" min={0} max={400} step={1} value={latency} onChange={e => setLatency(+e.target.value)} /><span className="w-12 text-[#e4eaf5]">{latency} ms</span></label>
               <button type="button" className={btn} onClick={() => engineRef.current?.clearTake()} disabled={!take}>Clear take</button>
               <button type="button" className={btn} onClick={dlTake} disabled={!take}><Download className="h-3.5 w-3.5" />Take</button>
             </div>
-            <canvas ref={waveRef} width={1200} height={120} aria-label="Take waveform" className="mt-3 h-[120px] w-full rounded-md border border-[#3d3128]" />
-            <p className="mt-2 text-xs text-[#9c8876]" data-testid="take-info">
+            <canvas ref={waveRef} width={1200} height={120} aria-label="Take waveform" className="mt-3 h-[64px] w-full rounded-md border border-[#263045]" />
+            <p className="mt-2 text-xs text-[#92a0b8]" data-testid="take-info">
               {take ? `Take: ${take.bars} bar${take.bars > 1 ? 's' : ''} @ ${take.bpm} BPM · ${take.buffer.duration.toFixed(2)}s${take.bpm !== effBpm ? ' (varispeed)' : ''}`
                 : audioMode ? `No take. Press ● Rec to record ${beatLoop ? `${loopBars} bars over the loop` : `over the full song (${songBars} bars)`}, starting on the beat's downbeat.`
                   : 'No take. Press ● Rec. Recording starts on the downbeat (after a 1-bar count-in if stopped).'}
@@ -550,20 +632,19 @@ export function TwoTrackStudio() {
           </section>
         </div>
 
-        <div className="flex flex-col gap-5">
+        <aside className="studio-right" aria-label="Mixer and exports">
           {/* Mixer */}
           <section aria-label="Mixer" className={panel}>
             <h3 className={heading}>Mixer</h3>
-            <div className="mt-3 grid grid-cols-[56px_1fr_auto] items-center gap-x-3 gap-y-3 text-[10px] font-black uppercase tracking-widest text-[#cdb8a1]">
-              <span>Beat</span><input className={range} aria-label="Beat volume" type="range" min={0} max={1.5} step={0.01} value={vol.beat} onChange={e => setVol({ ...vol, beat: +e.target.value })} />
-              <button type="button" aria-label="Mute beat" aria-pressed={mute.beat} className={cn(btn, 'px-2', mute.beat && btnOn)} onClick={() => setMute({ ...mute, beat: !mute.beat })}>M</button>
-              <span>Rec</span><input className={range} aria-label="Recording volume" type="range" min={0} max={1.5} step={0.01} value={vol.rec} onChange={e => setVol({ ...vol, rec: +e.target.value })} />
-              <button type="button" aria-label="Mute recording" aria-pressed={mute.rec} className={cn(btn, 'px-2', mute.rec && btnOn)} onClick={() => setMute({ ...mute, rec: !mute.rec })}>M</button>
-              <span>Master</span><input className={range} aria-label="Master volume" type="range" min={0} max={1.5} step={0.01} value={vol.master} onChange={e => setVol({ ...vol, master: +e.target.value })} /><span />
-              <span>Out</span><canvas ref={masterRef} width={240} height={10} aria-label="Master level meter" className="h-2.5 w-full rounded-xs border border-[#3d3128]" /><span />
-              <span>Mic</span><canvas ref={micRef} width={240} height={10} aria-label="Mic level meter" className="h-2.5 w-full rounded-xs border border-[#3d3128]" /><span />
+            <div className="studio-faders">
+              {(['beat', 'rec', 'master'] as const).map(channel => <div className="studio-channel" key={channel}>
+                <label htmlFor={`studio-${channel}`}>{channel}</label>
+                <input id={`studio-${channel}`} className={range} aria-label={channel === 'rec' ? 'Recording volume' : channel === 'beat' ? 'Beat volume' : 'Master volume'} type="range" min={0} max={1.5} step={0.01} value={vol[channel]} onChange={e => setVol({ ...vol, [channel]: +e.target.value })} />
+                <output htmlFor={`studio-${channel}`}>{Math.round(vol[channel] * 100)}%</output>
+                {channel !== 'master' ? <button type="button" aria-label={channel === 'rec' ? 'Mute recording' : 'Mute beat'} aria-pressed={mute[channel]} className={cn(btn, mute[channel] && btnOn)} onClick={() => setMute({ ...mute, [channel]: !mute[channel] })}>M</button> : <span className="studio-note">OUT</span>}
+              </div>)}
             </div>
-            {micName && <p className="mt-2 truncate text-[10px] text-[#8f7b67]">{micName}</p>}
+            {micName && <p className="mt-2 truncate text-[10px] text-[#92a0b8]">{micName}</p>}
           </section>
 
           {/* Export */}
@@ -576,69 +657,13 @@ export function TwoTrackStudio() {
               <button type="button" className={btn} onClick={dlMidi} disabled={audioMode} title="Standard MIDI file of the beat (GM drums, ch 10) for the MUSAIX Ableton bridge" data-testid="midi"><Music2 className="h-3.5 w-3.5" />MIDI</button>
               <button type="button" className={btn} onClick={dlPayload} disabled={audioMode} title="MUSAIX Ableton bridge payload JSON (tempo, ticks_per_beat, notes)" data-testid="bridge">Bridge JSON</button>
             </div>
-            {busy && <p className="mt-2 text-xs text-[#9c8876]" role="status">{busy}</p>}
+            {busy && <p className="mt-2 text-xs text-[#92a0b8]" role="status">{busy}</p>}
           </section>
 
-          {/* Cloud library */}
-          <section aria-label="Studio library" className={panel} data-testid="cloud">
-            <div className="flex items-center justify-between">
-              <h3 className={heading}>Studio library</h3>
-              {cloud === 'signed-in' && <button type="button" className={btn} onClick={() => void refresh()} disabled={cloudBusy} aria-label="Refresh library"><RefreshCw className="h-3.5 w-3.5" /></button>}
-            </div>
-            {cloud === 'unconfigured' && <p className="mt-2 text-xs text-[#9c8876]" data-testid="cloud-msg">Cloud library isn&apos;t configured for this deployment. Recording, playback and exports work locally.</p>}
-            {cloud === 'signed-out' && (
-              <p className="mt-2 text-xs text-[#9c8876]" data-testid="cloud-msg">
-                <Link href="/sign-in?next=/studio" className="font-black uppercase tracking-widest text-[#ffb26f] hover:underline">Sign in</Link> to save takes and beats to your private library.
-              </p>
-            )}
-            {cloud === 'signed-in' && (
-              <>
-                <div className="mt-3 flex gap-2">
-                  <input className={cn(field, 'min-w-0 flex-1')} data-testid="take-name" placeholder="Take name (optional)" value={takeName} maxLength={120} onChange={e => setTakeName(e.target.value)} />
-                  <button type="button" className={cn(btn, btnPrimary)} onClick={() => void saveTake()} disabled={recLocked || !take || cloudBusy} data-testid="save-take"><CloudUpload className="h-3.5 w-3.5" />Save take</button>
-                </div>
-                <div className="mt-2 flex gap-2">
-                  <input className={cn(field, 'min-w-0 flex-1')} data-testid="beat-name-input" placeholder="Beat name" value={beatName} maxLength={120} onChange={e => setBeatName(e.target.value)} disabled={!beat} />
-                  <button type="button" className={btn} onClick={() => void saveBeat()} disabled={!beat || recLocked || !!beat?.savedId || cloudBusy} data-testid="save-beat"
-                    title="Uploads the beat to your private library. Only upload beats you own or have licensed.">{beat?.savedId ? 'Beat saved' : 'Save beat'}</button>
-                </div>
-                {cloudMsg && <p className="mt-2 text-xs text-[#9c8876]" role="status" data-testid="cloud-msg">{cloudMsg}</p>}
-                <h4 className="mt-4 text-[10px] font-black uppercase tracking-[0.2em] text-[#8f7b67]">Beats</h4>
-                <ul className="mt-1 divide-y divide-[#3c332b] border-y border-[#3c332b]" data-testid="beat-list">
-                  {beats.length === 0 && <li className="py-2 text-xs text-[#8f7b67]">No saved beats yet.</li>}
-                  {beats.map(b => {
-                    const m = beatMeta(b);
-                    return (
-                      <li key={b.id} className="flex items-center gap-3 py-2">
-                        <span className="min-w-0 flex-1"><span className="block truncate text-sm font-bold text-[#eee2cd]">{b.title}</span>
-                          <span className="text-[11px] text-[#9c8876]">{Number(b.tempo_bpm)} BPM · {fmtTime(Number(b.duration_sec) || 0)} · downbeat {m.offset.toFixed(3)}s{m.loopBars ? ` · loop ${m.loopBars}` : ''}</span></span>
-                        <button type="button" className={btn} onClick={() => void loadBeatRow(b)} disabled={recLocked || cloudBusy}>Load</button>
-                      </li>
-                    );
-                  })}
-                </ul>
-                <h4 className="mt-4 text-[10px] font-black uppercase tracking-[0.2em] text-[#8f7b67]">Takes</h4>
-                <ul className="mt-1 divide-y divide-[#3c332b] border-y border-[#3c332b]" data-testid="cloud-list">
-                  {takes.length === 0 && <li className="py-2 text-xs text-[#8f7b67]">No saved takes yet.</li>}
-                  {takes.map(t => {
-                    const m = takeMeta(t); const linked = m.beatTrackId ? beats.find(b => b.id === m.beatTrackId) : undefined;
-                    return (
-                      <li key={t.id} className="flex items-center gap-2 py-2">
-                        <span className="min-w-0 flex-1"><span className="block truncate text-sm font-bold text-[#eee2cd]">{t.title}</span>
-                          <span className="text-[11px] text-[#9c8876]">{Number(t.tempo_bpm)} BPM · {m.bars} bars{m.beatTrackId ? ` · beat: ${linked?.title ?? 'linked'}` : ''} · {new Date(t.created_at).toLocaleDateString()}</span></span>
-                        <button type="button" className={btn} onClick={() => playInPlayer(t)} aria-label={`Play ${t.title} in the player`}><Play className="h-3.5 w-3.5" /></button>
-                        <button type="button" className={btn} onClick={() => void loadTakeRow(t)} disabled={recLocked || cloudBusy}>Load</button>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </>
-            )}
-          </section>
-        </div>
+        </aside>
       </div>
 
-      <p className="mt-4 text-[10px] uppercase tracking-widest text-[#6f5f51]">Space = play/stop · R = record · Mic needs https or localhost · Use headphones to keep the beat out of your take</p>
+      <p className="studio-help text-[10px] uppercase tracking-widest text-[#92a0b8]">Space = play/stop · R = record · Mic needs https or localhost · Use headphones to keep the beat out of your take</p>
     </section>
   );
 }
