@@ -24,14 +24,19 @@ export type ProjectResult = { ok: true; project: { id: string; name: string } } 
 type DbError = { code?: string; message?: string } | null;
 
 /** Signed-in, non-anonymous owner, or a reason to stop. */
-async function owner() {
-  if (!supabaseEnv()) return { error: 'Accounts are not configured on this deployment yet.' } as const;
+type Supabase = Awaited<ReturnType<typeof createClient>>;
+type Owner = { ok: true; supabase: Supabase; userId: string } | { ok: false; error: string };
+
+async function owner(): Promise<Owner> {
+  if (!supabaseEnv()) return { ok: false, error: 'Accounts are not configured on this deployment yet.' };
   const supabase = await createClient();
   const { data, error } = await supabase.auth.getUser();
-  if (error || !data.user) return { error: 'Your session ended. Sign in again to keep working.' } as const;
-  if (data.user.is_anonymous) return { error: 'Module One needs a full account, not a guest session.' } as const;
-  return { supabase, userId: data.user.id } as const;
+  if (error || !data.user) return { ok: false, error: 'Your session ended. Sign in again to keep working.' };
+  if (data.user.is_anonymous) return { ok: false, error: 'Module One needs a full account, not a guest session.' };
+  return { ok: true, supabase, userId: data.user.id };
 }
+
+type Written = { ok: true; row: IntakeRow; supabase: Supabase } | { ok: false; error: string };
 
 function dbMessage(error: DbError): string {
   const message = error?.message ?? '';
@@ -42,9 +47,9 @@ function dbMessage(error: DbError): string {
   return 'Saving failed. Your text is still on this page, so try again in a moment.';
 }
 
-async function writeDraft(values: IntakeValues, intakeId: string | null) {
+async function writeDraft(values: IntakeValues, intakeId: string | null): Promise<Written> {
   const session = await owner();
-  if ('error' in session) return { ok: false as const, error: session.error };
+  if (!session.ok) return { ok: false, error: session.error };
   const { supabase } = session;
   const payload = toRowPayload(values);
 
@@ -56,13 +61,13 @@ async function writeDraft(values: IntakeValues, intakeId: string | null) {
       .eq('status', 'draft')
       .select(INTAKE_COLUMNS)
       .single();
-    if (error || !data) return { ok: false as const, error: dbMessage(error) };
-    return { ok: true as const, row: data as unknown as IntakeRow, supabase };
+    if (error || !data) return { ok: false, error: dbMessage(error) };
+    return { ok: true, row: data as unknown as IntakeRow, supabase };
   }
 
   const { data, error } = await supabase.from(TABLE).insert(payload).select(INTAKE_COLUMNS).single();
-  if (error || !data) return { ok: false as const, error: dbMessage(error) };
-  return { ok: true as const, row: data as unknown as IntakeRow, supabase };
+  if (error || !data) return { ok: false, error: dbMessage(error) };
+  return { ok: true, row: data as unknown as IntakeRow, supabase };
 }
 
 export async function saveDraft(values: IntakeValues, intakeId: string | null): Promise<IntakeResult> {
@@ -97,7 +102,7 @@ export async function submitIntake(values: IntakeValues, intakeId: string | null
 /** Editing after submit: a new draft row that points at the submitted one. */
 export async function startNewVersion(submittedId: string): Promise<IntakeResult> {
   const session = await owner();
-  if ('error' in session) return { ok: false, error: session.error };
+  if (!session.ok) return { ok: false, error: session.error };
   const { supabase } = session;
 
   const { data: previous, error: readError } = await supabase.from(TABLE).select(INTAKE_COLUMNS).eq('id', submittedId).single();
@@ -126,7 +131,7 @@ export async function startNewVersion(submittedId: string): Promise<IntakeResult
 export async function logPaste(intakeId: string, field: string, charCount: number): Promise<{ ok: boolean }> {
   if (!isPasteField(field) || !Number.isInteger(charCount) || charCount < 0 || charCount > 1_000_000) return { ok: false };
   const session = await owner();
-  if ('error' in session) return { ok: false };
+  if (!session.ok) return { ok: false };
   const { error } = await session.supabase.from('musaix_intake_paste_events').insert({ intake_id: intakeId, field, char_count: charCount });
   return { ok: !error };
 }
@@ -136,7 +141,7 @@ export async function createProject(name: string): Promise<ProjectResult> {
   if (!clean) return { ok: false, error: 'Give the project a name.' };
   if (clean.length > 120) return { ok: false, error: 'Keep the project name under 120 characters.' };
   const session = await owner();
-  if ('error' in session) return { ok: false, error: session.error };
+  if (!session.ok) return { ok: false, error: session.error };
   const { data, error } = await session.supabase.from('projects').insert({ name: clean }).select('id, name').single();
   if (error || !data) return { ok: false, error: 'The project could not be created.' };
   return { ok: true, project: data as { id: string; name: string } };
