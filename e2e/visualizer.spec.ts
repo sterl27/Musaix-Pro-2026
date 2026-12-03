@@ -23,7 +23,7 @@ test('visualizer is public and shows the idle prompt and controls', async ({ pag
   expect(errors).toEqual([]);
 });
 
-test('the front door links to the visualizer', async ({ page }) => {
-  await page.goto('/');
+test('the app home links to the visualizer', async ({ page }) => {
+  await page.goto('/home');
   await expect(page.getByRole('navigation', { name: 'Workspace' }).getByRole('link', { name: 'Visualizer' })).toHaveAttribute('href', '/visualizer');
 });

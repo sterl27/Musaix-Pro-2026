@@ -7,6 +7,7 @@ import { Menu } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { signOut } from '@/lib/auth/actions';
+import { APP_HOME_PATH, isLandingRoute } from '@/lib/auth/paths';
 import { createClient } from '@/lib/supabase/client';
 import { cn } from '@/lib/utils';
 
@@ -82,6 +83,9 @@ export function SiteNav() {
   const account = useAccount(pathname);
   const [open, setOpen] = useState(false);
 
+  // The front door is a full-screen hero with one way in; the nav starts inside.
+  if (isLandingRoute(pathname)) return null;
+
   return (
     <header className="site-nav relative z-[70] border-b border-border bg-background/95 backdrop-blur">
       <a
@@ -91,7 +95,7 @@ export function SiteNav() {
         Skip to content
       </a>
       <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-4 px-4 md:px-8">
-        <Link href="/" className="shrink-0 text-lg font-extrabold tracking-tight text-foreground" aria-current={pathname === '/' ? 'page' : undefined}>
+        <Link href={APP_HOME_PATH} className="shrink-0 text-lg font-extrabold tracking-tight text-foreground" aria-current={pathname === APP_HOME_PATH ? 'page' : undefined}>
           MUSAIX <span className="text-secondary">PRO</span>
         </Link>
         <nav aria-label="Workspace" className="hidden items-center gap-1 md:flex">
@@ -121,7 +125,7 @@ export function SiteNav() {
               <SheetDescription>Every room, one menu.</SheetDescription>
             </SheetHeader>
             <nav aria-label="Mobile workspace" className="mt-6 flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto overscroll-contain pb-6">
-              <Link href="/" onClick={() => setOpen(false)} aria-current={pathname === '/' ? 'page' : undefined} className="rounded-xl border border-border px-4 py-3 text-base font-semibold hover:border-primary hover:bg-accent">
+              <Link href={APP_HOME_PATH} onClick={() => setOpen(false)} aria-current={pathname === APP_HOME_PATH ? 'page' : undefined} className="rounded-xl border border-border px-4 py-3 text-base font-semibold hover:border-primary hover:bg-accent">
                 Home
               </Link>
               {SITE_LINKS.map(link => {

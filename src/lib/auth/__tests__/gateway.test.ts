@@ -39,6 +39,8 @@ describe('gateway auth helpers', () => {
     expect(isQuietRoute('/studio')).toBe(false);
     expect(isQuietRoute('/visualizer')).toBe(false);
     expect(hidesGlobalPlayer('/visualizer')).toBe(true);
+    expect(hidesGlobalPlayer('/')).toBe(true);
+    expect(hidesGlobalPlayer('/home')).toBe(false);
     expect(hidesGlobalPlayer('/audio')).toBe(false);
     expect(hidesGlobalPlayer('/research')).toBe(false);
   });
