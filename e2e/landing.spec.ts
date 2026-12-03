@@ -19,6 +19,7 @@ test('the front door still works with reduced motion', async ({ browser }) => {
   const context = await browser.newContext({ reducedMotion: 'reduce' });
   const page = await context.newPage();
   await page.goto('/');
+  await expect(page.locator('main[data-ready="true"]')).toBeVisible();
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/\/home$/);
   await context.close();

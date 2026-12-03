@@ -60,6 +60,8 @@ export function HeroLanding() {
       enter();
     }
     window.addEventListener('keydown', onKey);
+    // Marks the page as interactive, so a key pressed from here on is heard.
+    rootRef.current?.setAttribute('data-ready', 'true');
     return () => window.removeEventListener('keydown', onKey);
   }, [enter]);
 

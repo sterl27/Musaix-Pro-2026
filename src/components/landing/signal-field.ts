@@ -98,7 +98,7 @@ export function createSignalField(canvas: HTMLCanvasElement, options: { reducedM
     g.clearRect(0, 0, width, height);
 
     const mid = height * 0.5;
-    const span = Math.min(height * 0.2, 190);
+    const span = Math.min(height * 0.2, width * 0.22, 190);
     const pulse = options.reducedMotion ? 0.35 : kick(t);
     const energy = 0.55 + pulse * 0.35 + charge * 0.55 + surge * 2.4;
     const step = width < 640 ? 5 : 6;
