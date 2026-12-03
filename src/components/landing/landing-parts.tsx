@@ -7,7 +7,7 @@ export const TAGLINE_LEAD = 'Artist sold separately.';
 export const TAGLINE_REST = 'Agentic tools for pro music producers.';
 
 /** Kicker, wordmark and tagline. Every front-door variant says the same thing. */
-export function LandingCopy({ titleId = 'mx-landing-title', compact = false }: { titleId?: string; compact?: boolean }) {
+export function LandingCopy({ titleId = 'mx-landing-title' }: { titleId?: string }) {
   return (
     <>
       <p className="mx-landing-kicker">
@@ -15,7 +15,7 @@ export function LandingCopy({ titleId = 'mx-landing-title', compact = false }: {
         Artist-first music production
       </p>
 
-      <h1 id={titleId} className="mx-landing-title" data-compact={compact ? 'true' : undefined} aria-label="Musaix Pro">
+      <h1 id={titleId} className="mx-landing-title" aria-label="Musaix Pro">
         <span className="mx-landing-word" aria-hidden="true">
           {WORD.split('').map((letter, i) => (
             <span key={i} className="mx-landing-letter" style={{ '--i': i } as React.CSSProperties}>

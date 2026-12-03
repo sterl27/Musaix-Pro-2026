@@ -23,11 +23,8 @@ export const LANDING_PATH = '/';
 /** Where the front door's Enter action leads, and where the nav's home link points. */
 export const APP_HOME_PATH = '/home';
 
-/** Front-door concepts under comparison live at /landing and /landing/*. */
-const LANDING_CONCEPTS = '/landing';
-
 export function isLandingRoute(pathname: string): boolean {
-  return pathname === LANDING_PATH || pathname === LANDING_CONCEPTS || pathname.startsWith(`${LANDING_CONCEPTS}/`);
+  return pathname === LANDING_PATH;
 }
 
 /**
