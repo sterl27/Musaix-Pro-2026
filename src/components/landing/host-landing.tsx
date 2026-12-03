@@ -7,7 +7,7 @@ import './landing.css';
 
 /** What the host says. Plain copy, no claims beyond the tagline. */
 export const HOST_LINE =
-  "Welcome to Musaix Pro. Agentic tools for pro music producers. The artist is sold separately, and that's you. Press Enter when you're ready to work.";
+  "Welcome to Musaix Pro. The tools are agentic. The artist is you. Press Enter when you're ready to work.";
 
 const WORDS = HOST_LINE.split(' ');
 const WORDS_PER_SECOND = 2.7;

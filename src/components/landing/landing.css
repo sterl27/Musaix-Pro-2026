@@ -340,15 +340,16 @@
 /* ---------- C: studio host ---------- */
 
 .mx-host-inner {
-  gap: clamp(0.7rem, 1.8vh, 1.1rem);
-  padding-top: 3rem;
+  gap: clamp(0.5rem, 1.4vh, 0.9rem);
+  padding-top: 1.5rem;
+  padding-bottom: 3.5rem;
 }
 
 .mx-host {
   --amp: 0;
   position: relative;
   display: grid;
-  width: clamp(150px, 30vmin, 230px);
+  width: clamp(128px, 24vmin, 196px);
   aspect-ratio: 1;
   place-items: center;
   animation: mx-rise 1.1s 0.15s cubic-bezier(0.2, 0.7, 0.2, 1) backwards, mx-float 6s 1.3s ease-in-out infinite;
@@ -434,8 +435,8 @@
 
 .mx-host-caption {
   margin: 0;
-  max-width: 34rem;
-  min-height: 4.6em;
+  max-width: 30rem;
+  min-height: 2.9em;
   padding: 0 0.5rem;
 }
 
@@ -503,11 +504,11 @@
   flex-direction: column;
   align-items: center;
   gap: 0.6rem;
-  margin-top: 0.6rem;
+  margin-top: 0.3rem;
 }
 
 .mx-landing-title[data-compact='true'] .mx-landing-word {
-  font-size: clamp(2.6rem, 9vw, 5.4rem);
+  font-size: clamp(2.6rem, 9vw, 4.6rem);
 }
 
 .mx-landing-title[data-compact='true'] .mx-landing-pro {
@@ -595,7 +596,7 @@
 .mx-landing--host {
   overflow-x: hidden;
   overflow-y: auto;
-  padding-bottom: 3.5rem;
+  scrollbar-color: rgba(255, 178, 111, 0.25) transparent;
 }
 
 /* ---------- Concept picker (/landing) ---------- */
