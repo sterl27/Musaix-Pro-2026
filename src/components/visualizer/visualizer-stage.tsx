@@ -315,7 +315,7 @@ export function VisualizerStage() {
     <div
       ref={rootRef}
       className={cn(
-        'fixed inset-0 z-[60] overflow-hidden bg-[#07070a] text-foreground',
+        'fixed inset-x-0 bottom-0 top-14 z-[60] overflow-hidden bg-[#07070a] text-foreground',
         dragOver && 'ring-2 ring-inset ring-primary',
         fullscreen && !controlsOn && 'cursor-none',
       )}

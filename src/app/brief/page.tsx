@@ -1,7 +1,5 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { signOut } from '@/lib/auth/actions';
 import { GatewayFrame } from '@/components/gateway/shell';
 import { ModuleOne, type VersionSummary } from '@/components/gateway/module-one';
 import { INTAKE_COLUMNS, type IntakeRow } from '@/lib/intake/fields';
@@ -16,7 +14,6 @@ export default async function BriefPage() {
   const supabase = await createClient();
   const { data, error } = await supabase.auth.getUser();
   if (error || !data.user) redirect('/sign-in?next=/brief');
-  const email = data.user.email ?? 'Signed in';
 
   const [intakes, projects] = await Promise.all([
     supabase.from('musaix_intake_module_one').select(INTAKE_COLUMNS).order('created_at', { ascending: false }).limit(50),
@@ -35,19 +32,7 @@ export default async function BriefPage() {
   }
 
   return (
-    <GatewayFrame
-      account={
-        <>
-          <span className="gw-email">{email}</span>
-          <Link href="/brief">Module One</Link>
-          <form action={signOut}>
-            <button className="gw-text-btn" type="submit">
-              Sign out
-            </button>
-          </form>
-        </>
-      }
-    >
+    <GatewayFrame>
       <ModuleOne
         initialRow={latest}
         projects={(projects.data ?? []) as { id: string; name: string }[]}
