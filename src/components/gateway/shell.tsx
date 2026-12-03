@@ -1,29 +1,6 @@
 import Link from 'next/link';
 import './gateway.css';
 
-export function GatewayHeader({ account }: { account?: React.ReactNode }) {
-  return (
-    <header className="gw-header">
-      <a className="skip" href="#content">
-        Skip to content
-      </a>
-      <Link href="/" className="gw-brand">
-        Musaix <b>Pro</b>
-      </Link>
-      <nav className="gw-nav" aria-label="Account">
-        {account ?? (
-          <>
-            <Link href="/sign-in">Sign in</Link>
-            <Link className="gw-primary" href="/sign-up?next=/brief">
-              Get early access
-            </Link>
-          </>
-        )}
-      </nav>
-    </header>
-  );
-}
-
 export function GatewayFooter() {
   return (
     <footer className="gw-footer">
@@ -47,11 +24,11 @@ export function GatewayFooter() {
   );
 }
 
-export function GatewayFrame({ children, account }: { children: React.ReactNode; account?: React.ReactNode }) {
+/** Page body and footer for the gateway pages. The header is the shared site navigation in the root layout. */
+export function GatewayFrame({ children }: { children: React.ReactNode }) {
   return (
     <div className="gateway">
-      <GatewayHeader account={account} />
-      <div className="gw-main" id="content">
+      <div className="gw-main">
         {children}
       </div>
       <GatewayFooter />

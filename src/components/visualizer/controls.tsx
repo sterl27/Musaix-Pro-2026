@@ -1,7 +1,6 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import Link from 'next/link';
 import { Maximize, Mic, Minimize, Pause, Play, Upload } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { formatTime } from '@/components/audio/global-player';
@@ -69,11 +68,6 @@ export function VisualizerControls({
     >
       <div className="mx-auto flex w-full max-w-5xl flex-col gap-2 rounded-2xl border border-border bg-background/60 px-3 py-2.5 shadow-2xl backdrop-blur-xl">
         <div className="flex flex-wrap items-center gap-2">
-          <Hint text="Back to Musaix Pro">
-            <Link href="/" className="shrink-0 rounded-md px-1 text-sm font-extrabold tracking-tight text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring">
-              MUSAIX <span className="text-secondary">PRO</span>
-            </Link>
-          </Hint>
           <p className="min-w-0 flex-1 truncate text-sm font-medium text-foreground" title={trackName || undefined}>
             {trackName || 'No input'}
           </p>

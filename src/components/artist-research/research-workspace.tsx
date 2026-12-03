@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import { useRef, useState, type FormEvent } from 'react';
 import type { ArtistCandidate, NameMatch, ProviderReport, PublicIdentity, PublicSource, ResearchResult } from '@/lib/artist-research/types';
 import { ResearchDesk, SearchLinks } from './research-desk';
@@ -81,20 +80,6 @@ export function ResearchWorkspace({ providerReport }: { providerReport: Provider
 
   return (
     <main className="research-page">
-      <header className="research-nav">
-        <Link href="/" className="research-brand">
-          MUSAIX <b>PRO</b>
-        </Link>
-        <nav aria-label="Workspace">
-          <Link href="/audio">Audio</Link>
-          <Link href="/studio">Studio</Link>
-          <Link href="/canvas">Canvas</Link>
-          <Link href="/research" aria-current="page">
-            Research
-          </Link>
-          <Link href="/visualizer">Visualizer</Link>
-        </nav>
-      </header>
       <p className="research-kicker">Public artist research</p>
       <h1>Research an artist.</h1>
       <p className="research-lead">Look up a public catalog record, keep your own notes, and count a short passage you are allowed to study. This page does not write an analysis.</p>
