@@ -125,7 +125,7 @@ export function HeroLanding() {
         </h1>
 
         <p className="mx-landing-tagline">
-          AI is the instrument. <em>Never the hand.</em>
+          <em>Artist sold separately.</em> Agentic tools for pro music producers.
         </p>
 
         <Link

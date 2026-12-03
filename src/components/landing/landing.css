@@ -148,8 +148,11 @@
 }
 
 .mx-landing-tagline em {
+  display: block;
+  margin-bottom: 0.35rem;
   font-family: var(--font-serif), Georgia, serif;
-  font-size: 1.12em;
+  font-size: 1.6em;
+  line-height: 1.15;
   color: var(--mx-ink);
 }
 

@@ -32,7 +32,8 @@ describe('front door', () => {
   it('is one screen with one way in, and no site navigation', () => {
     render(<LandingRoute />);
     expect(screen.getByRole('heading', { level: 1, name: 'Musaix Pro' })).toBeInTheDocument();
-    expect(screen.getByText('Never the hand.')).toBeInTheDocument();
+    expect(screen.getByText('Artist sold separately.')).toBeInTheDocument();
+    expect(screen.getByText(/Agentic tools for pro music producers\./)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Enter' })).toHaveAttribute('href', '/home');
     expect(screen.getAllByRole('link')).toHaveLength(1);
     expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
