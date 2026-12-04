@@ -14,8 +14,8 @@ describe('social sign-in providers', () => {
   });
 
   it('reads whether a provider is switched on, and treats unknown as unknown', async () => {
-    const fetchMock = vi.fn().mockResolvedValue(
-      new Response(JSON.stringify({ external: { github: true, google: false } }), { status: 200 })
+    const fetchMock = vi.fn().mockImplementation(
+      async () => new Response(JSON.stringify({ external: { github: true, google: false } }), { status: 200 })
     );
     vi.stubGlobal('fetch', fetchMock);
     expect(await providerEnabled('https://ref.supabase.co', 'key', 'github')).toBe(true);
