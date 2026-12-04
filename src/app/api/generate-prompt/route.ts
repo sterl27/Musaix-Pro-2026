@@ -1,4 +1,6 @@
 import { NextResponse } from 'next/server';
+import { supabaseEnv } from '@/lib/supabase/env';
+import { createClient } from '@/lib/supabase/server';
 
 const fallback = {
   style_prompt: 'Slow sad piano-only ballad with intimate felt keys, sparse voicings, heavy emotional pauses, and a controlled rise into a powerful piano-led chorus.',
@@ -8,7 +10,25 @@ const fallback = {
   negative_prompt: 'No drums, no guitars, no bass guitar, no synths, no brass, no EDM drop, no trap percussion, no upbeat pop groove, no BPM tags.'
 };
 
+async function isSignedIn(): Promise<boolean> {
+  if (!supabaseEnv()) {
+    return false;
+  }
+
+  try {
+    const supabase = await createClient();
+    const { data, error } = await supabase.auth.getUser();
+    return Boolean(!error && data?.user && !data.user.is_anonymous);
+  } catch {
+    return false;
+  }
+}
+
 export async function POST(request: Request) {
+  if (!(await isSignedIn())) {
+    return NextResponse.json({ error: 'Sign in required.' }, { status: 401 });
+  }
+
   const body = await request.json();
   const apiKey = process.env.AI_GATEWAY_API_KEY;
 
