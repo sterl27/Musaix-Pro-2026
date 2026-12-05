@@ -85,6 +85,7 @@ export function MusaixCanvas() {
   const [prompt, setPrompt] = useState<PromptSet>(fallbackPrompt(seedReference));
   const [status, setStatus] = useState('Ready. Reference → Prompt → Project → Export.');
   const [mode, setMode] = useState<CanvasStatus>('ready');
+  const [needsSignIn, setNeedsSignIn] = useState(false);
   const [session, setSession] = useState<CanvasSession | null>(null);
 
   const canSavePrompt = useMemo(() => Boolean(prompt.style_prompt && prompt.structure_prompt), [prompt]);
@@ -107,7 +108,8 @@ export function MusaixCanvas() {
       setSelectedReference(seedReference);
       setPrompt((draft) => ({ ...draft, id: undefined, projectId: null, referenceId: seedReference.id }));
       if (next.status === 'unconfigured') setStatus(describeCanvasError(new CanvasError('config', 'Supabase is not configured.')));
-      if (next.status === 'signed-out') setStatus('Signed out. Sign in to load and save canvas work; until then edits stay in this tab only.');
+      if (next.status === 'signed-out') setStatus('Signed out. Sign in to generate prompts and to load and save canvas work; until then edits stay in this tab only.');
+      if (next.status !== 'signed-out') setNeedsSignIn(false);
       setSession(next);
     });
   }, []);
@@ -215,6 +217,7 @@ export function MusaixCanvas() {
     };
 
     setMode('generating');
+    setNeedsSignIn(false);
     setStatus('Generating prompt set with AI Gateway...');
 
     try {
@@ -227,6 +230,13 @@ export function MusaixCanvas() {
           constraints
         })
       });
+
+      // The route answers 401 to signed-out visitors: ask them to sign in, not to configure a key.
+      if (response.status === 401) {
+        setNeedsSignIn(true);
+        setStatus('Sign in to generate prompts. Your draft is unchanged.');
+        return;
+      }
 
       if (!response.ok) throw new Error('AI Gateway route failed.');
 
@@ -373,6 +383,7 @@ export function MusaixCanvas() {
 
           <ActionPanel
             status={status}
+            signInHref={needsSignIn ? '/sign-in?next=/canvas' : undefined}
             mode={mode}
             canSavePrompt={canSavePrompt}
             canPersist={canPersist}

@@ -1,7 +1,7 @@
 import React from 'react';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 const db = vi.hoisted(() => ({
   session: { status: 'signed-out', userId: null } as { status: string; userId: string | null },
@@ -61,5 +61,30 @@ describe('Canvas save gating', () => {
     await waitFor(() => expect(screen.getByText(/Reference not saved/)).toBeInTheDocument());
     expect(screen.queryByText(/saved locally/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/env vars/i)).not.toBeInTheDocument();
+  });
+});
+
+describe('Prompt generation messages', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('asks a signed-out visitor to sign in, not to add an API key', async () => {
+    db.session = { status: 'signed-out', userId: null };
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 401, json: async () => ({ error: 'Sign in required.' }) }));
+    render(<MusaixCanvas />);
+    await userEvent.click(screen.getByRole('button', { name: 'Generate Prompt' }));
+    expect(await screen.findByText('Sign in to generate prompts. Your draft is unchanged.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /sign in to generate/i })).toHaveAttribute('href', '/sign-in?next=/canvas');
+    expect(screen.queryByText(/AI_GATEWAY_API_KEY/)).not.toBeInTheDocument();
+  });
+
+  it('keeps the fallback message for other route failures', async () => {
+    db.session = { status: 'signed-in', userId: 'owner' };
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 500, json: async () => ({}) }));
+    render(<MusaixCanvas />);
+    await userEvent.click(screen.getByRole('button', { name: 'Generate Prompt' }));
+    expect(await screen.findByText(/Using local fallback prompt/)).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /sign in to generate/i })).not.toBeInTheDocument();
   });
 });
