@@ -2,7 +2,8 @@
 
 import Link from 'next/link';
 import { useActionState } from 'react';
-import { requestPasswordReset, resendConfirmation, signIn, signUp, updatePassword } from '@/lib/auth/actions';
+import { requestPasswordReset, resendConfirmation, signIn, signInWithProvider, signUp, updatePassword } from '@/lib/auth/actions';
+import { OAUTH_PROVIDERS } from '@/lib/auth/providers';
 import { CaptchaField } from '@/components/gateway/captcha';
 
 function PendingSubmit({ idle, pendingLabel, pending }: { idle: string; pendingLabel: string; pending: boolean }) {
@@ -10,6 +11,29 @@ function PendingSubmit({ idle, pendingLabel, pending }: { idle: string; pendingL
     <button className="gw-primary" type="submit" disabled={pending}>
       {pending ? pendingLabel : idle}
     </button>
+  );
+}
+
+/** GitHub, X and Google, through Supabase. Each button submits the provider it names. */
+export function OAuthButtons({ next }: { next: string }) {
+  const [state, action, pending] = useActionState(signInWithProvider, null);
+  return (
+    <form className="auth-oauth" action={action}>
+      <input type="hidden" name="next" value={next} />
+      {state?.error ? (
+        <p className="auth-alert" role="alert">
+          {state.error}
+        </p>
+      ) : null}
+      {OAUTH_PROVIDERS.map((provider) => (
+        <button key={provider.id} className="gw-secondary" type="submit" name="provider" value={provider.id} disabled={pending}>
+          Continue with {provider.label}
+        </button>
+      ))}
+      <p className="auth-divider">
+        <span>or use email</span>
+      </p>
+    </form>
   );
 }
 

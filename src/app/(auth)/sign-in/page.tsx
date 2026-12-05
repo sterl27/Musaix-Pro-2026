@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { SignInForm } from '@/components/gateway/auth-forms';
+import { OAuthButtons, SignInForm } from '@/components/gateway/auth-forms';
 import { linkErrorMessage } from '@/lib/auth/errors';
 import { safeNext } from '@/lib/auth/paths';
 
@@ -12,7 +12,8 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
     <section className="auth-card">
       <p className="gw-kicker">Welcome back</p>
       <h1>Sign in</h1>
-      <p>Use the email and password on your Musaix Pro account. Module One is the first room after you are in.</p>
+      <p>Continue with GitHub, X or Google, or use the email and password on your Musaix Pro account. Module One is the first room after you are in.</p>
+      <OAuthButtons next={next} />
       <SignInForm next={next} initialError={linkErrorMessage(params.error)} />
     </section>
   );
