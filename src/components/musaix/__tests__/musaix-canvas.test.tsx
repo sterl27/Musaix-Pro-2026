@@ -71,7 +71,7 @@ describe('Prompt generation messages', () => {
 
   it('asks a signed-out visitor to sign in, not to add an API key', async () => {
     db.session = { status: 'signed-out', userId: null };
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 401, json: async () => ({ error: 'Sign in required.' }) }));
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 401, headers: new Headers(), json: async () => ({ error: 'Sign in required.' }) }));
     render(<MusaixCanvas />);
     await userEvent.click(screen.getByRole('button', { name: 'Generate Prompt' }));
     expect(await screen.findByText('Sign in to generate prompts. Your draft is unchanged.')).toBeInTheDocument();
@@ -81,10 +81,29 @@ describe('Prompt generation messages', () => {
 
   it('keeps the fallback message for other route failures', async () => {
     db.session = { status: 'signed-in', userId: 'owner' };
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 500, json: async () => ({}) }));
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 500, headers: new Headers(), json: async () => ({}) }));
     render(<MusaixCanvas />);
     await userEvent.click(screen.getByRole('button', { name: 'Generate Prompt' }));
-    expect(await screen.findByText(/Using local fallback prompt/)).toBeInTheDocument();
+    expect(await screen.findByText(/Generation failed, so this is a local stock prompt/)).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /sign in to generate/i })).not.toBeInTheDocument();
+  });
+
+  it('says so when the route returns the stock prompt', async () => {
+    db.session = { status: 'signed-in', userId: 'owner' };
+    const stock = { style_prompt: 'Stock style', structure_prompt: 'Stock structure', vocal_direction: '', production_notes: '', negative_prompt: '' };
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, status: 200, headers: new Headers({ 'X-Musaix-Prompt-Source': 'fallback' }), json: async () => stock }));
+    render(<MusaixCanvas />);
+    await userEvent.click(screen.getByRole('button', { name: 'Generate Prompt' }));
+    expect(await screen.findByText(/this is a stock prompt, not one built from your reference/)).toBeInTheDocument();
+    expect(screen.queryByText('Prompt generated. Review, edit, then save.')).not.toBeInTheDocument();
+  });
+
+  it('reports a live prompt as generated', async () => {
+    db.session = { status: 'signed-in', userId: 'owner' };
+    const live = { style_prompt: 'Live style', structure_prompt: 'Live structure', vocal_direction: '', production_notes: '', negative_prompt: '' };
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, status: 200, headers: new Headers({ 'X-Musaix-Prompt-Source': 'live' }), json: async () => live }));
+    render(<MusaixCanvas />);
+    await userEvent.click(screen.getByRole('button', { name: 'Generate Prompt' }));
+    expect(await screen.findByText('Prompt generated. Review, edit, then save.')).toBeInTheDocument();
   });
 });

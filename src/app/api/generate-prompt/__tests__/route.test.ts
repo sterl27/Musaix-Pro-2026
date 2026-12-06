@@ -109,6 +109,7 @@ describe('POST /api/generate-prompt', () => {
     const response = await POST(makeRequest(payload));
 
     expect(response.status).toBe(200);
+    expect(response.headers.get('X-Musaix-Prompt-Source')).toBe('live');
     expect(await response.json()).toEqual(generated);
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(fetchMock).toHaveBeenCalledWith(
@@ -132,6 +133,17 @@ describe('POST /api/generate-prompt', () => {
 
     expect(response.status).toBe(200);
     expect(data.style_prompt).toContain('piano-only ballad');
+    expect(response.headers.get('X-Musaix-Prompt-Source')).toBe('fallback');
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('marks the fallback prompt when AI Gateway fails', async () => {
+    mocks.getUser.mockResolvedValue({ data: { user: { id: 'user-123', is_anonymous: false } }, error: null });
+    fetchMock.mockResolvedValue(new Response('upstream error', { status: 502 }));
+
+    const response = await POST(makeRequest());
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get('X-Musaix-Prompt-Source')).toBe('fallback');
   });
 });

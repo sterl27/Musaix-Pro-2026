@@ -242,10 +242,14 @@ export function MusaixCanvas() {
 
       const data = (await response.json()) as PromptSet;
       setPrompt({ ...emptyPrompt, ...data, projectId: project?.id ?? referencePayload.projectId, referenceId: referencePayload.id });
-      setStatus('Prompt generated. Review, edit, then save.');
+      setStatus(
+        response.headers.get('X-Musaix-Prompt-Source') === 'fallback'
+          ? 'Live generation is unavailable, so this is a stock prompt, not one built from your reference. Edit it before saving.'
+          : 'Prompt generated. Review, edit, then save.'
+      );
     } catch {
       setPrompt(fallbackPrompt(referencePayload));
-      setStatus('Using local fallback prompt. Add AI_GATEWAY_API_KEY to enable live generation.');
+      setStatus('Generation failed, so this is a local stock prompt. Try again, or edit it before saving.');
     } finally {
       setMode('ready');
     }
