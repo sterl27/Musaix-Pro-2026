@@ -1,0 +1,150 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { Menu } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
+import { signOut } from '@/lib/auth/actions';
+import { createClient } from '@/lib/supabase/client';
+import { cn } from '@/lib/utils';
+
+/** The one navigation every page shares. Keep it in sync with the rooms on the home page. */
+export const SITE_LINKS = [
+  { href: '/studio', name: 'Studio' },
+  { href: '/audio', name: 'Audio' },
+  { href: '/canvas', name: 'Canvas' },
+  { href: '/research', name: 'Research' },
+  { href: '/visualizer', name: 'Visualizer' },
+  { href: '/brief', name: 'Module One' }
+] as const;
+
+type Account = 'unknown' | 'signed-out' | 'signed-in';
+
+export function isCurrent(pathname: string, href: string) {
+  return pathname === href || pathname.startsWith(`${href}/`);
+}
+
+const ACCOUNTS_CONFIGURED = Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY);
+
+function useAccount(pathname: string): Account {
+  const [account, setAccount] = useState<Account>('unknown');
+  useEffect(() => {
+    if (!ACCOUNTS_CONFIGURED) return;
+    const client = createClient();
+    let live = true;
+    client.auth
+      .getSession()
+      .then(({ data }) => {
+        if (live) setAccount(data.session && !data.session.user.is_anonymous ? 'signed-in' : 'signed-out');
+      })
+      .catch(() => {
+        if (live) setAccount('signed-out');
+      });
+    const { data } = client.auth.onAuthStateChange((_event, session) => {
+      if (live) setAccount(session && !session.user.is_anonymous ? 'signed-in' : 'signed-out');
+    });
+    return () => {
+      live = false;
+      data.subscription.unsubscribe();
+    };
+    // Re-read on every route change: sign-in and sign-out run on the server.
+  }, [pathname]);
+  return ACCOUNTS_CONFIGURED ? account : 'signed-out';
+}
+
+function AccountLinks({ account, mobile }: { account: Account; mobile?: boolean }) {
+  if (account === 'unknown') return <span className={mobile ? 'hidden' : 'w-24'} aria-hidden="true" />;
+  if (account === 'signed-in') {
+    return (
+      <form action={signOut}>
+        <Button type="submit" variant="ghost" className={cn('text-muted-foreground hover:text-foreground', mobile && 'w-full justify-start')}>
+          Sign out
+        </Button>
+      </form>
+    );
+  }
+  return (
+    <div className={cn('flex items-center gap-1', mobile && 'flex-col items-stretch gap-2')}>
+      <Button asChild variant="ghost" className={cn('text-muted-foreground hover:text-foreground', mobile && 'justify-start')}>
+        <Link href="/sign-in">Sign in</Link>
+      </Button>
+      <Button asChild className="font-bold">
+        <Link href="/sign-up?next=/brief">Get early access</Link>
+      </Button>
+    </div>
+  );
+}
+
+export function SiteNav() {
+  const pathname = usePathname() || '/';
+  const account = useAccount(pathname);
+  const [open, setOpen] = useState(false);
+
+  return (
+    <header className="site-nav relative z-[70] border-b border-border bg-background/95 backdrop-blur">
+      <a
+        href="#content"
+        className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-3 focus:z-[80] focus:rounded-md focus:bg-primary focus:px-3 focus:py-2 focus:text-primary-foreground"
+      >
+        Skip to content
+      </a>
+      <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-4 px-4 md:px-8">
+        <Link href="/" className="shrink-0 text-lg font-extrabold tracking-tight text-foreground" aria-current={pathname === '/' ? 'page' : undefined}>
+          MUSAIX <span className="text-secondary">PRO</span>
+        </Link>
+        <nav aria-label="Workspace" className="hidden items-center gap-1 md:flex">
+          {SITE_LINKS.map(link => {
+            const current = isCurrent(pathname, link.href);
+            return (
+              <Button key={link.href} asChild variant="ghost" className={cn('text-muted-foreground hover:text-foreground', current && 'text-foreground underline decoration-primary decoration-2 underline-offset-8')}>
+                <Link href={link.href} aria-current={current ? 'page' : undefined}>
+                  {link.name}
+                </Link>
+              </Button>
+            );
+          })}
+        </nav>
+        <div className="hidden items-center md:flex">
+          <AccountLinks account={account} />
+        </div>
+        <Sheet open={open} onOpenChange={setOpen}>
+          <SheetTrigger asChild>
+            <Button variant="outline" size="icon" className="md:hidden" aria-label="Open menu">
+              <Menu />
+            </Button>
+          </SheetTrigger>
+          <SheetContent side="left" className="flex h-full w-full max-w-full flex-col overflow-hidden border-border sm:max-w-sm">
+            <SheetHeader className="shrink-0 pr-8 text-left">
+              <SheetTitle>Musaix Pro</SheetTitle>
+              <SheetDescription>Every room, one menu.</SheetDescription>
+            </SheetHeader>
+            <nav aria-label="Mobile workspace" className="mt-6 flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto overscroll-contain pb-6">
+              <Link href="/" onClick={() => setOpen(false)} aria-current={pathname === '/' ? 'page' : undefined} className="rounded-xl border border-border px-4 py-3 text-base font-semibold hover:border-primary hover:bg-accent">
+                Home
+              </Link>
+              {SITE_LINKS.map(link => {
+                const current = isCurrent(pathname, link.href);
+                return (
+                  <Link
+                    key={link.href}
+                    href={link.href}
+                    onClick={() => setOpen(false)}
+                    aria-current={current ? 'page' : undefined}
+                    className={cn('rounded-xl border border-border px-4 py-3 text-base font-semibold hover:border-primary hover:bg-accent', current && 'border-primary text-primary')}
+                  >
+                    {link.name}
+                  </Link>
+                );
+              })}
+              <div className="mt-4 border-t border-border pt-4">
+                <AccountLinks account={account} mobile />
+              </div>
+            </nav>
+          </SheetContent>
+        </Sheet>
+      </div>
+    </header>
+  );
+}

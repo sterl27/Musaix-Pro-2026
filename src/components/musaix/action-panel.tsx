@@ -1,7 +1,9 @@
+import Link from 'next/link';
 import type { CanvasStatus, Project, ReferenceCard } from '@/lib/musaix/types';
 
 type ActionPanelProps = {
   status: string;
+  signInHref?: string;
   mode: CanvasStatus;
   canSavePrompt: boolean;
   canPersist: boolean;
@@ -17,6 +19,7 @@ type ActionPanelProps = {
 
 export function ActionPanel({
   status,
+  signInHref,
   mode,
   canSavePrompt,
   canPersist,
@@ -75,6 +78,11 @@ export function ActionPanel({
       <div className="mt-5 rounded-xl border border-zinc-800 bg-zinc-900 p-3 text-sm text-zinc-300">
         <p className="text-xs uppercase tracking-[0.25em] text-zinc-500">Status</p>
         <p className="mt-2">{status}</p>
+        {signInHref ? (
+          <Link href={signInHref} className="mt-2 inline-block font-semibold text-pink-400 hover:text-pink-300">
+            Sign in to generate →
+          </Link>
+        ) : null}
       </div>
 
       <div className="mt-5 rounded-xl border border-zinc-800 bg-zinc-900 p-3 text-xs text-zinc-400">

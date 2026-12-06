@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import Home from '../page';
 
@@ -11,8 +11,14 @@ describe('home', () => {
     expect(screen.getByRole('link', { name: 'Enter Studio' })).toHaveAttribute('href', '/studio');
     expect(screen.getByRole('link', { name: 'Open Audio' })).toHaveAttribute('href', '/audio');
 
+    // The page has no navigation of its own; the shared site navigation lives in the root layout.
+    expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
+
+    const rooms = screen.getByRole('region', { name: 'Rooms' });
+    const hrefs = within(rooms).getAllByRole('link').map(link => link.getAttribute('href'));
+    expect(hrefs).toEqual(['/studio', '/audio', '/canvas', '/research', '/visualizer']);
     for (const room of ['Studio', 'Audio', 'Canvas', 'Research', 'Visualizer']) {
-      expect(screen.getByRole('link', { name: new RegExp(`^${room}\\b`) })).toHaveAttribute('href', `/${room.toLowerCase()}`);
+      expect(within(rooms).getByText(room, { exact: true })).toBeInTheDocument();
     }
   });
 });

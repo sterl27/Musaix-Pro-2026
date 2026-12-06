@@ -4,6 +4,7 @@ import './globals.css';
 import '@/components/audio/audio.css';
 import { AudioProvider } from '@/components/audio/audio-provider';
 import { AppFrame } from '@/components/gateway/app-frame';
+import { SiteNav } from '@/components/site/site-nav';
 
 const sans = Instrument_Sans({ subsets: ['latin'], variable: '--font-sans', display: 'swap' });
 const serif = Instrument_Serif({ subsets: ['latin'], weight: '400', variable: '--font-serif', display: 'swap' });
@@ -32,7 +33,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en" className={`dark ${sans.variable} ${serif.variable}`}>
       <body>
         <AudioProvider>
-          <AppFrame>{children}</AppFrame>
+          <SiteNav />
+          <AppFrame>
+            <div id="content">{children}</div>
+          </AppFrame>
         </AudioProvider>
       </body>
     </html>
