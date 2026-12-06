@@ -10,6 +10,18 @@ const fallback = {
   negative_prompt: 'No drums, no guitars, no bass guitar, no synths, no brass, no EDM drop, no trap percussion, no upbeat pop groove, no BPM tags.'
 };
 
+// Tells the Canvas whether the prompt came from the model or is the stock fallback,
+// so a canned prompt is never shown as if it were generated from the reference.
+const SOURCE_HEADER = 'X-Musaix-Prompt-Source';
+
+function stock() {
+  return NextResponse.json(fallback, { headers: { [SOURCE_HEADER]: 'fallback' } });
+}
+
+function live(prompt: unknown) {
+  return NextResponse.json(prompt, { headers: { [SOURCE_HEADER]: 'live' } });
+}
+
 async function isSignedIn(): Promise<boolean> {
   if (!supabaseEnv()) {
     return false;
@@ -33,7 +45,7 @@ export async function POST(request: Request) {
   const apiKey = process.env.AI_GATEWAY_API_KEY;
 
   if (!apiKey) {
-    return NextResponse.json(fallback);
+    return stock();
   }
 
   const response = await fetch('https://ai-gateway.vercel.sh/v1/chat/completions', {
@@ -60,15 +72,15 @@ export async function POST(request: Request) {
   });
 
   if (!response.ok) {
-    return NextResponse.json(fallback, { status: 200 });
+    return stock();
   }
 
   const data = await response.json();
   const text = data?.choices?.[0]?.message?.content;
 
   try {
-    return NextResponse.json(JSON.parse(text));
+    return live(JSON.parse(text));
   } catch {
-    return NextResponse.json(fallback);
+    return stock();
   }
 }
