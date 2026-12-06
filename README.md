@@ -131,6 +131,10 @@ pip install -r requirements.txt
 uvicorn main:app --reload --port 8080
 ```
 
+## Deploy
+
+The Next.js app deploys on Vercel from the repository root. Pushes and merges to `main` do not create a deployment. Production changes only when a deployment is promoted manually in Vercel. Pull request branches still receive preview deployments.
+
 ## Build Order
 
 1. Keep `/canvas` stable.
