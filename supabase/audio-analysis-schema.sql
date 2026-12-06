@@ -1,3 +1,16 @@
+-- HISTORICAL — DO NOT APPLY.
+-- This draft targets public.tracks, public.analysis_jobs, and public.analysis_results.
+-- Those are not the Musaix audio tables. On the live project, public.tracks is an
+-- unrelated table (id integer, no user_id). Applying this file would collide with it.
+-- analysis_jobs and analysis_results are not tables on that project.
+-- Ownership for audio data lives on public.musaix_tracks (foundation migration)
+-- and public.musaix_analysis_jobs
+-- (supabase/migrations/20261206120000_musaix_analysis_jobs_ownership.sql).
+-- See docs/musaix-analysis-jobs-rls.md.
+-- The statements below are commented out so this file cannot create tables or policies.
+-- Kept only as a historical reference. Not a migration. Not run by CI.
+
+/*
 -- Musaix Pro audio-analysis schema extension
 -- Apply after the base Musaix Canvas schema.
 
@@ -83,3 +96,4 @@ create policy "Users can insert own analysis results"
       )
     )
   );
+*/

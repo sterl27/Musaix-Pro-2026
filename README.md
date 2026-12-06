@@ -74,17 +74,9 @@ NEXT_PUBLIC_APP_URL=http://localhost:3000
 
 ## Supabase
 
-Apply the base schema first:
+Schema changes belong in `supabase/migrations`. Apply those files in filename order.
 
-```txt
-supabase/schema.sql
-```
-
-Then apply the audio-analysis extension:
-
-```txt
-supabase/audio-analysis-schema.sql
-```
+`supabase/audio-analysis-schema.sql` is a historical draft. Do not apply it. It targets `tracks`, `analysis_jobs`, and `analysis_results`, and on the live project `public.tracks` is an unrelated integer-id table. Audio ownership is `musaix_tracks` and `musaix_analysis_jobs`. Before pushing a new migration, reconcile history and run the read-only audit in `docs/musaix-analysis-jobs-rls.md`.
 
 Active Supabase project:
 
@@ -92,15 +84,17 @@ Active Supabase project:
 xexzplnyzblflucfvbwt
 ```
 
-Core tables:
+Canvas tables:
 
 - `projects`
 - `references`
 - `prompts`
 - `exports`
-- `tracks`
-- `analysis_jobs`
-- `analysis_results`
+
+Audio ownership tables:
+
+- `musaix_tracks`
+- `musaix_analysis_jobs`
 
 ## Local Dev
 
@@ -137,7 +131,7 @@ uvicorn main:app --reload --port 8080
 2. Add Supabase Storage audio bucket.
 3. Add upload + persistent player.
 4. Call `services/audio-api /analyze`.
-5. Store metrics in `analysis_results`.
+5. Store metrics for the signed-in user's `musaix_tracks` row.
 6. Render waveform, spectral, chroma, and metric cards.
 7. Generate Gemini/OpenAI summary from verified metrics.
 8. Export JSON/PDF reports.
