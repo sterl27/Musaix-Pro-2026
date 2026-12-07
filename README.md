@@ -76,7 +76,7 @@ NEXT_PUBLIC_APP_URL=http://localhost:3000
 
 Schema changes belong in `supabase/migrations`. Apply those files in filename order.
 
-`supabase/audio-analysis-schema.sql` is a historical draft. Do not apply it. It targets `tracks`, `analysis_jobs`, and `analysis_results`, and on the live project `public.tracks` is an unrelated integer-id table. Audio ownership is `musaix_tracks` and `musaix_analysis_jobs`. Before pushing a new migration, reconcile history and run the read-only audit in `docs/musaix-analysis-jobs-rls.md`.
+`supabase/audio-analysis-schema.sql` is a historical draft. Do not apply it. It targets `tracks`, `analysis_jobs`, and `analysis_results`, and on the live project `public.tracks` is an unrelated integer-id table. Audio ownership is `musaix_tracks` and `musaix_analysis_jobs`. Do not `supabase db push` the migrations folder as-is: repo filenames use different version prefixes than the live history. Reconcile with `supabase db pull` or `supabase migration repair` and run the read-only audit first. See `docs/musaix-analysis-jobs-rls.md`.
 
 Active Supabase project:
 

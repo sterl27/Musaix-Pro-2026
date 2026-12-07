@@ -15,7 +15,7 @@ export type MusaixAnalysisResponse = {
   metrics: MusaixAudioMetrics;
 };
 
-export type MusaixAnalysisJobStatus = "queued" | "processing" | "complete" | "failed";
+export type MusaixAnalysisJobStatus = "queued" | "processing" | "completed" | "failed";
 
 export type MusaixAnalysisJob = {
   id: string;

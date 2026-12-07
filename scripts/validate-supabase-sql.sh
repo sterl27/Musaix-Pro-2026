@@ -160,11 +160,19 @@ create table public.musaix_analysis_jobs (
   user_id uuid,
   track_id uuid,
   status text,
-  created_at timestamptz,
-  updated_at timestamptz
+  progress smallint default 0,
+  input_path text,
+  created_at timestamptz default now(),
+  updated_at timestamptz default now()
 );
-insert into public.musaix_analysis_jobs (user_id, track_id, status)
-values (null, 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'queued');
+insert into public.musaix_analysis_jobs (user_id, track_id, status, progress, input_path)
+values (
+  null,
+  'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+  'queued',
+  0,
+  '11111111-1111-1111-1111-111111111111/a.wav'
+);
 SQL
 expect_failure "null user_id" "not-null constraint|null value" "$workdir/null-user.sql"
 
@@ -174,14 +182,18 @@ create table public.musaix_analysis_jobs (
   user_id uuid,
   track_id uuid,
   status text,
-  created_at timestamptz,
-  updated_at timestamptz
+  progress smallint default 0,
+  input_path text,
+  created_at timestamptz default now(),
+  updated_at timestamptz default now()
 );
-insert into public.musaix_analysis_jobs (user_id, track_id, status)
+insert into public.musaix_analysis_jobs (user_id, track_id, status, progress, input_path)
 values (
   '11111111-1111-1111-1111-111111111111',
   'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',
-  'queued'
+  'queued',
+  0,
+  '11111111-1111-1111-1111-111111111111/a.wav'
 );
 SQL
 expect_failure "owner mismatch" "differs from the parent" "$workdir/mismatch.sql"
@@ -192,17 +204,43 @@ create table public.musaix_analysis_jobs (
   user_id uuid,
   track_id uuid,
   status text,
-  created_at timestamptz,
-  updated_at timestamptz
+  progress smallint default 0,
+  input_path text,
+  created_at timestamptz default now(),
+  updated_at timestamptz default now()
 );
-insert into public.musaix_analysis_jobs (user_id, track_id, status)
+insert into public.musaix_analysis_jobs (user_id, track_id, status, progress, input_path)
 values (
   '11111111-1111-1111-1111-111111111111',
   'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
-  'running'
+  'running',
+  0,
+  '11111111-1111-1111-1111-111111111111/a.wav'
 );
 SQL
 expect_failure "status outside check" "musaix_analysis_jobs_status_check|check constraint" "$workdir/bad-status.sql"
+
+write_case "$workdir/legacy-complete.sql" <<'SQL'
+create table public.musaix_analysis_jobs (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid,
+  track_id uuid,
+  status text,
+  progress smallint default 0,
+  input_path text,
+  created_at timestamptz default now(),
+  updated_at timestamptz default now()
+);
+insert into public.musaix_analysis_jobs (user_id, track_id, status, progress, input_path)
+values (
+  '11111111-1111-1111-1111-111111111111',
+  'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+  'complete',
+  0,
+  '11111111-1111-1111-1111-111111111111/a.wav'
+);
+SQL
+expect_failure "status complete rejected" "musaix_analysis_jobs_status_check|check constraint" "$workdir/legacy-complete.sql"
 
 run_psql -tA -c "select to_regclass('public.musaix_analysis_jobs') is null"
 absent="$(run_psql -tA -c "select to_regclass('public.musaix_analysis_jobs') is null")"
@@ -211,32 +249,93 @@ if [[ "$absent" != "t" ]]; then
   exit 1
 fi
 
+# Live shape first: policies, checks, and indexes must survive the migration unchanged.
 apply_sql - <<'SQL'
 create table public.musaix_analysis_jobs (
   id uuid primary key default gen_random_uuid(),
-  user_id uuid,
-  track_id uuid,
-  status text,
-  error text,
-  created_at timestamptz,
-  updated_at timestamptz
+  user_id uuid not null references auth.users(id) on delete cascade,
+  track_id uuid not null references public.musaix_tracks(id) on delete cascade,
+  status text not null default 'queued',
+  progress smallint not null default 0,
+  input_path text not null,
+  result jsonb,
+  error_message text,
+  worker_region text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  started_at timestamptz,
+  completed_at timestamptz,
+  constraint musaix_analysis_jobs_status_check
+    check (status in ('queued', 'processing', 'completed', 'failed')),
+  constraint musaix_analysis_jobs_progress_check
+    check (progress between 0 and 100),
+  constraint musaix_analysis_jobs_input_path_check
+    check (starts_with(input_path, user_id::text || '/'))
 );
-insert into public.musaix_analysis_jobs (user_id, track_id, status, error, created_at, updated_at)
-values (
+
+create index index_musaix_analysis_jobs_track
+  on public.musaix_analysis_jobs (track_id);
+create index musaix_analysis_jobs_user_id_created_at_idx
+  on public.musaix_analysis_jobs (user_id, created_at desc);
+create index musaix_analysis_jobs_status_created_at_active_idx
+  on public.musaix_analysis_jobs (status, created_at)
+  where status in ('queued', 'processing');
+
+alter table public.musaix_analysis_jobs enable row level security;
+
+create policy "Users can read own analysis jobs"
+  on public.musaix_analysis_jobs
+  for select
+  to authenticated
+  using (auth.uid() = user_id);
+
+create policy "Users can queue analysis for own tracks"
+  on public.musaix_analysis_jobs
+  for insert
+  to authenticated
+  with check (
+    auth.uid() = user_id
+    and status = 'queued'
+    and progress = 0
+    and result is null
+    and error_message is null
+    and exists (
+      select 1
+      from public.musaix_tracks as owned_track
+      where owned_track.id = track_id
+        and owned_track.user_id = auth.uid()
+    )
+  );
+
+create policy "Users can delete own queued analysis jobs"
+  on public.musaix_analysis_jobs
+  for delete
+  to authenticated
+  using (auth.uid() = user_id and status = 'queued');
+
+insert into public.musaix_analysis_jobs (
+  user_id, track_id, status, progress, input_path, result, error_message
+) values (
   '11111111-1111-1111-1111-111111111111',
   'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
-  null,
-  'kept',
-  null,
+  'completed',
+  100,
+  '11111111-1111-1111-1111-111111111111/song.wav',
+  '{"ok":true}'::jsonb,
   null
 );
-alter table public.musaix_analysis_jobs enable row level security;
-create policy musaix_analysis_jobs_authenticated_write
-  on public.musaix_analysis_jobs
-  for all
-  to authenticated
-  using (true)
-  with check (true);
+
+create table public.musaix_policy_snapshot as
+select policyname, cmd, qual, with_check, roles::text as roles
+from pg_policies
+where schemaname = 'public'
+  and tablename = 'musaix_analysis_jobs';
+
+create table public.musaix_index_snapshot as
+select indexname, indexdef
+from pg_indexes
+where schemaname = 'public'
+  and tablename = 'musaix_analysis_jobs';
 SQL
 
 apply_sql "$MIGRATION_JOBS"
@@ -246,13 +345,43 @@ apply_sql - <<'SQL'
 do $$
 begin
   if exists (
-    select 1
-    from information_schema.columns
-    where table_schema = 'public'
-      and table_name = 'musaix_analysis_jobs'
-      and column_name = 'error'
-  ) is not true then
-    raise exception 'existing error column was dropped';
+    select policyname, cmd, qual, with_check, roles
+    from public.musaix_policy_snapshot
+    except
+    select policyname, cmd, qual, with_check, roles::text
+    from pg_policies
+    where schemaname = 'public'
+      and tablename = 'musaix_analysis_jobs'
+  ) or exists (
+    select policyname, cmd, qual, with_check, roles::text
+    from pg_policies
+    where schemaname = 'public'
+      and tablename = 'musaix_analysis_jobs'
+    except
+    select policyname, cmd, qual, with_check, roles
+    from public.musaix_policy_snapshot
+  ) then
+    raise exception 'live policies changed';
+  end if;
+
+  if exists (
+    select indexname, indexdef
+    from public.musaix_index_snapshot
+    except
+    select indexname, indexdef
+    from pg_indexes
+    where schemaname = 'public'
+      and tablename = 'musaix_analysis_jobs'
+  ) or exists (
+    select indexname, indexdef
+    from pg_indexes
+    where schemaname = 'public'
+      and tablename = 'musaix_analysis_jobs'
+    except
+    select indexname, indexdef
+    from public.musaix_index_snapshot
+  ) then
+    raise exception 'live indexes changed';
   end if;
 
   if exists (
@@ -260,31 +389,22 @@ begin
     from pg_policies
     where schemaname = 'public'
       and tablename = 'musaix_analysis_jobs'
-      and policyname = 'musaix_analysis_jobs_authenticated_write'
+      and cmd = 'UPDATE'
   ) then
-    raise exception 'broad authenticated write policy survived';
+    raise exception 'an update policy was added';
   end if;
 
   if (
     select status
     from public.musaix_analysis_jobs
-    where error = 'kept'
-  ) is distinct from 'queued' then
-    raise exception 'null status was not stamped queued';
-  end if;
-
-  if exists (
-    select 1
-    from public.musaix_analysis_jobs
-    where error = 'kept'
-      and (created_at is null or updated_at is null)
-  ) then
-    raise exception 'null timestamps were not stamped';
+    where input_path = '11111111-1111-1111-1111-111111111111/song.wav'
+  ) is distinct from 'completed' then
+    raise exception 'completed row did not survive';
   end if;
 end $$;
-SQL
 
-apply_sql - <<'SQL'
+drop table public.musaix_policy_snapshot;
+drop table public.musaix_index_snapshot;
 drop table public.musaix_analysis_jobs;
 SQL
 
@@ -313,8 +433,18 @@ begin
   from pg_policies
   where schemaname = 'public'
     and tablename = 'musaix_analysis_jobs';
-  if policy_count <> 4 then
-    raise exception 'expected 4 owner policies, found %', policy_count;
+  if policy_count <> 3 then
+    raise exception 'expected 3 live policies, found %', policy_count;
+  end if;
+
+  if exists (
+    select 1
+    from pg_policies
+    where schemaname = 'public'
+      and tablename = 'musaix_analysis_jobs'
+      and cmd = 'UPDATE'
+  ) then
+    raise exception 'fresh database gained an update policy';
   end if;
 
   if (
@@ -323,12 +453,11 @@ begin
     where schemaname = 'public'
       and tablename = 'musaix_analysis_jobs'
   ) is distinct from array[
-    'musaix_analysis_jobs_delete_own',
-    'musaix_analysis_jobs_insert_own',
-    'musaix_analysis_jobs_select_own',
-    'musaix_analysis_jobs_update_own'
+    'Users can delete own queued analysis jobs',
+    'Users can queue analysis for own tracks',
+    'Users can read own analysis jobs'
   ]::name[] then
-    raise exception 'owner policy names did not match';
+    raise exception 'live policy names did not match';
   end if;
 
   select count(*)
@@ -346,22 +475,41 @@ begin
     raise exception 'a policy still uses a broad true expression';
   end if;
 
-  if exists (
-    select 1
+  if (
+    select count(*)
     from pg_attribute
     where attrelid = 'public.musaix_analysis_jobs'::regclass
-      and attname in ('user_id', 'track_id', 'status', 'created_at', 'updated_at')
+      and attname in (
+        'user_id', 'track_id', 'status', 'progress', 'input_path', 'created_at', 'updated_at'
+      )
       and attnotnull
       and not attisdropped
-    having count(*) <> 5
+  ) <> 7 then
+    raise exception 'expected NOT NULL user_id, track_id, status, progress, input_path, created_at, and updated_at';
+  end if;
+
+  if not exists (
+    select 1
+    from pg_constraint
+    where conrelid = 'public.musaix_analysis_jobs'::regclass
+      and contype = 'c'
+      and pg_get_constraintdef(oid) ilike '%completed%'
+  ) then
+    raise exception 'status check does not allow completed';
+  end if;
+
+  if not exists (
+    select 1
+    from pg_constraint
+    where conrelid = 'public.musaix_analysis_jobs'::regclass
+      and conname = 'musaix_analysis_jobs_progress_check'
   ) or not exists (
     select 1
-    from pg_attribute
-    where attrelid = 'public.musaix_analysis_jobs'::regclass
-      and attname = 'user_id'
-      and attnotnull
+    from pg_constraint
+    where conrelid = 'public.musaix_analysis_jobs'::regclass
+      and conname = 'musaix_analysis_jobs_input_path_check'
   ) then
-    raise exception 'expected NOT NULL user_id, track_id, status, created_at, and updated_at';
+    raise exception 'progress or input_path check is missing';
   end if;
 
   if not exists (
@@ -405,20 +553,24 @@ end $$;
 
 grant select on public.musaix_tracks to authenticated;
 
-insert into public.musaix_analysis_jobs (user_id, track_id, status)
+insert into public.musaix_analysis_jobs (user_id, track_id, status, progress, input_path)
 values (
   '22222222-2222-2222-2222-222222222222',
   'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',
-  'queued'
+  'queued',
+  0,
+  '22222222-2222-2222-2222-222222222222/b.wav'
 );
 
 select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', true);
 set local role authenticated;
-insert into public.musaix_analysis_jobs (user_id, track_id, status)
+insert into public.musaix_analysis_jobs (user_id, track_id, status, progress, input_path)
 values (
   '11111111-1111-1111-1111-111111111111',
   'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
-  'queued'
+  'queued',
+  0,
+  '11111111-1111-1111-1111-111111111111/a.wav'
 );
 reset role;
 
@@ -435,25 +587,20 @@ begin
     raise exception 'owner A should see 1 job, saw %', visible;
   end if;
 
-  execute $q$
-    update public.musaix_analysis_jobs
-    set status = 'processing'
-    where user_id = '11111111-1111-1111-1111-111111111111'
-  $q$;
-  get diagnostics updated_rows = row_count;
-  if updated_rows <> 1 then
-    raise exception 'owner status update touched % rows', updated_rows;
-  end if;
-
-  execute $q$
-    update public.musaix_analysis_jobs
-    set status = 'failed'
-    where user_id = '22222222-2222-2222-2222-222222222222'
-  $q$;
-  get diagnostics updated_rows = row_count;
-  if updated_rows <> 0 then
-    raise exception 'owner A updated % jobs owned by B', updated_rows;
-  end if;
+  begin
+    execute $q$
+      update public.musaix_analysis_jobs
+      set status = 'processing'
+      where user_id = '11111111-1111-1111-1111-111111111111'
+    $q$;
+    get diagnostics updated_rows = row_count;
+    if updated_rows <> 0 then
+      raise exception 'authenticated update touched % rows; there is no update grant or policy', updated_rows;
+    end if;
+  exception
+    when insufficient_privilege then
+      null;
+  end;
 
   execute $q$
     delete from public.musaix_analysis_jobs
@@ -467,36 +614,20 @@ begin
 end $$;
 
 do $$
+declare
+  deleted_rows integer;
 begin
   perform set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', true);
   execute 'set local role authenticated';
   begin
     execute $q$
-      update public.musaix_analysis_jobs
-      set track_id = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb'
-      where user_id = '11111111-1111-1111-1111-111111111111'
-    $q$;
-    raise exception 'update onto another user track was allowed';
-  exception
-    when insufficient_privilege then
-      if sqlerrm not ilike '%row-level security%' then
-        raise;
-      end if;
-  end;
-  execute 'reset role';
-end $$;
-
-do $$
-begin
-  perform set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', true);
-  execute 'set local role authenticated';
-  begin
-    execute $q$
-      insert into public.musaix_analysis_jobs (user_id, track_id, status)
+      insert into public.musaix_analysis_jobs (user_id, track_id, status, progress, input_path)
       values (
         '11111111-1111-1111-1111-111111111111',
         'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',
-        'queued'
+        'queued',
+        0,
+        '11111111-1111-1111-1111-111111111111/other.wav'
       )
     $q$;
     raise exception 'insert onto another user track was allowed';
@@ -509,34 +640,100 @@ begin
 
   begin
     execute $q$
-      insert into public.musaix_analysis_jobs (user_id, track_id, status)
+      insert into public.musaix_analysis_jobs (user_id, track_id, status, progress, input_path)
       values (
-        '22222222-2222-2222-2222-222222222222',
+        '11111111-1111-1111-1111-111111111111',
         'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
-        'queued'
+        'completed',
+        0,
+        '11111111-1111-1111-1111-111111111111/done.wav'
       )
     $q$;
-    raise exception 'insert with another user_id was allowed';
+    raise exception 'insert with status completed was allowed';
   exception
     when insufficient_privilege then
       if sqlerrm not ilike '%row-level security%' then
         raise;
       end if;
   end;
+
+  begin
+    execute $q$
+      insert into public.musaix_analysis_jobs (user_id, track_id, status, progress, input_path)
+      values (
+        '11111111-1111-1111-1111-111111111111',
+        'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+        'queued',
+        4,
+        '11111111-1111-1111-1111-111111111111/progress.wav'
+      )
+    $q$;
+    raise exception 'insert with progress other than 0 was allowed';
+  exception
+    when insufficient_privilege then
+      if sqlerrm not ilike '%row-level security%' then
+        raise;
+      end if;
+  end;
+
+  execute $q$
+    delete from public.musaix_analysis_jobs
+    where user_id = '11111111-1111-1111-1111-111111111111'
+      and status = 'queued'
+  $q$;
+  get diagnostics deleted_rows = row_count;
+  if deleted_rows <> 1 then
+    raise exception 'owner should delete 1 queued job, deleted %', deleted_rows;
+  end if;
   execute 'reset role';
 end $$;
 
 set local role service_role;
-insert into public.musaix_analysis_jobs (user_id, track_id, status)
+insert into public.musaix_analysis_jobs (user_id, track_id, status, progress, input_path)
 values (
   '11111111-1111-1111-1111-111111111111',
-  'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',
-  'queued'
+  'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+  'completed',
+  100,
+  '11111111-1111-1111-1111-111111111111/worker.wav'
 );
+update public.musaix_analysis_jobs
+set status = 'processing', progress = 10
+where input_path = '22222222-2222-2222-2222-222222222222/b.wav';
 reset role;
-delete from public.musaix_analysis_jobs
-where user_id = '11111111-1111-1111-1111-111111111111'
-  and track_id = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb';
+
+do $$
+declare
+  deleted_rows integer;
+begin
+  perform set_config('request.jwt.claim.sub', '22222222-2222-2222-2222-222222222222', true);
+  execute 'set local role authenticated';
+  execute $q$
+    delete from public.musaix_analysis_jobs
+    where status = 'processing'
+  $q$;
+  get diagnostics deleted_rows = row_count;
+  if deleted_rows <> 0 then
+    raise exception 'delete of a processing job removed % rows', deleted_rows;
+  end if;
+  execute 'reset role';
+end $$;
+
+do $$
+begin
+  insert into public.musaix_analysis_jobs (user_id, track_id, status, progress, input_path)
+  values (
+    '11111111-1111-1111-1111-111111111111',
+    'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+    'complete',
+    0,
+    '11111111-1111-1111-1111-111111111111/bad.wav'
+  );
+  raise exception 'status complete was accepted';
+exception
+  when check_violation then
+    null;
+end $$;
 
 do $$
 declare
@@ -578,7 +775,7 @@ begin
     select 1
     from public.musaix_analysis_jobs
     where status is not null
-      and status not in ('queued', 'processing', 'complete', 'failed')
+      and status not in ('queued', 'processing', 'completed', 'failed')
   ) as problems;
   if blockers <> 0 then
     raise exception 'ownership audit blockers = %', blockers;

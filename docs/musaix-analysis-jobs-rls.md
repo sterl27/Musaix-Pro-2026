@@ -1,77 +1,85 @@
 # musaix_analysis_jobs ownership
 
-`public.musaix_tracks` is already hardened by `supabase/migrations/20260626000000_musaix_v2_audio_intelligence_foundation.sql`: `user_id` is `NOT NULL` and references `auth.users`, RLS is enabled, and select, insert, update, and delete are limited to `auth.uid() = user_id`. The new migration does not change that table.
+`public.musaix_tracks` is already hardened by `supabase/migrations/20260626000000_musaix_v2_audio_intelligence_foundation.sql`: `user_id` is `NOT NULL` and references `auth.users`, RLS is enabled, and select, insert, update, and delete are limited to `auth.uid() = user_id`. The jobs migration does not change that table.
 
-`public.musaix_analysis_jobs` exists on the live project and was applied there as `20260728122629_musaix_analysis_jobs`. That version is not in this repo. `supabase/migrations/20261206120000_musaix_analysis_jobs_ownership.sql` creates the table on a fresh database and hardens it when the live table is already present.
+`public.musaix_analysis_jobs` already exists on the live project. It was applied there as `20260728122629_musaix_analysis_jobs`, with `20260728122809_index_musaix_analysis_jobs_track` adding the track index. Neither version is in this repo. `supabase/migrations/20261206120000_musaix_analysis_jobs_ownership.sql` creates that live shape on a fresh database. Applied to the live shape, it does not replace policies, checks, or equivalent indexes.
 
 Nothing in this change connects to the live project, pushes a migration, repairs migration history, or reads or writes environment secrets.
 
-## Do not apply the historical schema
+## Do not db push this folder as-is
 
-`supabase/audio-analysis-schema.sql` is a historical draft. Its statements are commented out. It targets `tracks`, `analysis_jobs`, and `analysis_results`. On the live project `public.tracks` is a different table (`id integer`, no `user_id`). Applying that file would collide with it. Audio ownership lives on `musaix_tracks` and `musaix_analysis_jobs`.
+Repo migration filenames use different version prefixes than the versions recorded on the live project. `supabase db push` compares those versions literally. Pushing `supabase/migrations` before history is reconciled will try to re-apply files the project already ran under other timestamps, and it does not know about live migrations that were never committed here.
 
-## Reconcile migration history first
-
-Repo filenames do not match the live applied history, and the live project has migrations that are not in the repo. `supabase db push` will refuse or mis-apply until that history is reconciled. Do that before pushing `20261206120000`.
-
-Preferred:
+Reconcile first:
 
 ```bash
 supabase migration list
 supabase db pull
 ```
 
-`supabase db pull` brings the live history, including `20260728122629_musaix_analysis_jobs`, into the repo so the new file is the only unapplied migration.
+`supabase db pull` copies the live history, including `20260728122629_musaix_analysis_jobs` and `20260728122809_index_musaix_analysis_jobs_track`, into the repo. After that, `20261206120000` is the unapplied file.
 
-`supabase migration repair` is the alternative when a version is already applied (or was recorded and never applied) and should not be run again. Confirm the versions with `supabase migration list` first. Repair syntax:
+`supabase migration repair` is the alternative when a version is already applied, or was recorded and never applied. Confirm the list before changing any version:
 
 ```bash
 supabase migration repair --status applied <version>
 supabase migration repair --status reverted <version>
 ```
 
-Known pairs called out for this project:
+Known pairs, not a complete repair script:
 
 - repo `202606210001_musaix_canvas_v0_1_schema.sql` versus applied `20260621004739` (`musaix_canvas_v0_1_schema`)
 - repo `20260626000000_musaix_v2_audio_intelligence_foundation.sql` versus applied `20260626052039`
 - applied `20260728122629_musaix_analysis_jobs` is not in the repo
+- applied `20260728122809_index_musaix_analysis_jobs_track` is not in the repo
 
-Do not mark `20261206120000` as applied until that file has actually run. These pairs are not a complete repair script. The live project has other applied migrations that are not in the repo.
+Do not mark `20261206120000` as applied until that file has actually run. The live project has other applied migrations that are not in the repo.
+
+## Do not apply the historical schema
+
+`supabase/audio-analysis-schema.sql` is a historical draft. Its statements are commented out. It targets `tracks`, `analysis_jobs`, and `analysis_results`, and its job status value is the old `complete` spelling. On the live project `public.tracks` is a different table (`id integer`, no `user_id`). Audio ownership lives on `musaix_tracks` and `musaix_analysis_jobs`.
+
+## Live shape this migration codifies
+
+Columns: `id uuid` primary key default `gen_random_uuid()`, `user_id uuid NOT NULL`, `track_id uuid NOT NULL`, `status text NOT NULL` default `queued`, `progress smallint NOT NULL` default `0`, `input_path text NOT NULL`, `result jsonb`, `error_message text`, `worker_region text`, `created_at` and `updated_at` `timestamptz NOT NULL` default `now()`, `started_at` and `completed_at` `timestamptz`.
+
+Foreign keys: `user_id` references `auth.users` and `track_id` references `musaix_tracks`, both `ON DELETE CASCADE`. An existing foreign key that already points at the right table is kept.
+
+Checks:
+
+- `status in ('queued', 'processing', 'completed', 'failed')`
+- `progress between 0 and 100`
+- `input_path` starts with `user_id::text || '/'`
+
+`MusaixAnalysisJobStatus` in `lib/audio-analysis-contract.ts` uses `completed`, the same spelling as the database.
+
+Indexes already on live are not duplicated. The track index is created as `index_musaix_analysis_jobs_track` only when no single-column `track_id` index exists (the live migration that added it is `20260728122809_index_musaix_analysis_jobs_track`). `(user_id, created_at desc)` and the partial `(status, created_at)` index for `queued` and `processing` are created only when no equivalent index exists. The audit did not include those two index names. This file does not add `idx_musaix_analysis_jobs_user_id`, `idx_musaix_analysis_jobs_track_id`, or `idx_musaix_analysis_jobs_status`.
+
+The audit did not show an `updated_at` trigger. This migration does not add one, so applying it does not change how live updates stamp `updated_at`. `public.set_musaix_updated_at()` from the foundation migration is still there for a later change.
+
+## Policies
+
+Live policies are for `authenticated` only. The migration leaves an existing `SELECT` policy in place. On a fresh database it creates `Users can read own analysis jobs` with `auth.uid() = user_id`. The live audit described that predicate and did not give the policy name.
+
+It creates these only when the name is missing:
+
+- `Users can queue analysis for own tracks` — insert requires `auth.uid() = user_id`, `status = 'queued'`, `progress = 0`, `result` and `error_message` null, and a `musaix_tracks` row owned by `auth.uid()`
+- `Users can delete own queued analysis jobs` — delete requires `auth.uid() = user_id` and `status = 'queued'`
+
+There is no user `UPDATE` policy. Service role bypasses RLS, which is how audio API workers update jobs. Do not add an update policy or a broad authenticated write policy.
 
 ## Audit, then apply
 
-Run `supabase/audits/musaix_analysis_jobs_ownership_audit.sql` in the SQL editor. The script is a read-only transaction. It does not write.
+Run `supabase/audits/musaix_analysis_jobs_ownership_audit.sql` in the SQL editor. The script is a read-only transaction.
 
-`blocker_rows` must be empty (a count of 0 for every check) before applying:
+`blocker_rows` must be empty before applying:
 
-- `jobs_null_user_id` — `musaix_analysis_jobs.user_id` is null. The migration does not invent an owner.
-- `tracks_null_user_id` — `musaix_tracks.user_id` is null. The foundation migration already declares this `NOT NULL`; a hit means the live table has drifted.
-- `null_or_orphan_track_id` — `track_id` is null or does not match a `musaix_tracks.id`. The new foreign key rejects these.
-- `owner_mismatch` — the job `user_id` differs from the parent track's `user_id`. RLS stops new mismatches. The migration also aborts if any of these rows are still present.
-- `status_outside_check` — `status` is not `queued`, `processing`, `complete`, or `failed`.
+- `jobs_null_user_id` — `musaix_analysis_jobs.user_id` is null
+- `tracks_null_user_id` — `musaix_tracks.user_id` is null
+- `null_or_orphan_track_id` — `track_id` is null or does not match a `musaix_tracks.id`
+- `owner_mismatch` — the job `user_id` differs from the parent track's `user_id`. The migration aborts if any of these rows remain
+- `status_outside_check` — `status` is not `queued`, `processing`, `completed`, or `failed`
+- `progress_outside_check` — `progress` is null or outside 0..100
+- `input_path_prefix` — `input_path` is null or does not start with `user_id || '/'`
 
-`informational_rows` can be non-zero. Null `status` is set to `queued`. Null `created_at` and `updated_at` are set to `now()`.
-
-The last result is the policy inventory. Review it before applying. Permissive policies are OR-combined, so the migration drops every policy on `musaix_analysis_jobs` and creates only:
-
-- `musaix_analysis_jobs_select_own` — `auth.uid() = user_id`
-- `musaix_analysis_jobs_delete_own` — `auth.uid() = user_id`
-- `musaix_analysis_jobs_update_own` — using `auth.uid() = user_id`, with check that `auth.uid() = user_id` and the parent `musaix_tracks` row is owned by that user
-- `musaix_analysis_jobs_insert_own` — the same with check as update
-
-There is no `FOR ALL` policy and no policy that grants writes to every authenticated user. Insert and the update `WITH CHECK` both require the parent track. Select, update, and delete still require `auth.uid() = user_id` on the job.
-
-Service role bypasses RLS. Audio API workers that use the service role key are outside these policies and must write `user_id` as the track owner themselves.
-
-Detail queries under each check name return the row ids to fix. After those blocker queries are empty, apply the migration through the reconciled Supabase workflow. Do not run `supabase db push` against this repo until the history step above is done.
-
-## Shape assumed for the live table
-
-Issue #11 names the table and the applied version. It does not list columns. This repo has no `CREATE TABLE` for `musaix_analysis_jobs`. The migration assumes:
-
-- an existing primary key, which is not replaced
-- `user_id uuid` and `track_id uuid` when those columns exist
-- `status text` limited to `queued`, `processing`, `complete`, or `failed` (the values on `MusaixAnalysisJob` in `lib/audio-analysis-contract.ts`, not the `musaix_tracks` status set)
-- `created_at` and `updated_at` as `timestamptz`
-
-A fresh database gets `id uuid primary key default gen_random_uuid()` plus those columns. Extra live columns, such as an `error` text or a result payload, are not dropped and are not added, because the issue does not describe them. An existing foreign key that already points at `auth.users` or `public.musaix_tracks` is kept, including its delete action. A foreign key that points somewhere else aborts the migration.
+Null `started_at` and `completed_at` are informational. The last result lists policies so you can see the live `SELECT` name before apply. The migration will not drop it.
