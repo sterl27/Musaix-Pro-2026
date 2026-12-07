@@ -1,6 +1,7 @@
 const LINK_ERRORS: Record<string, string> = {
   link: 'That link expired or was already used. Request a new one.',
-  confirm: 'We could not confirm that email. Request a new link and try again.'
+  confirm: 'We could not confirm that email. Request a new link and try again.',
+  oauth: 'That sign-in did not finish. Try again, or use your email and password.'
 };
 
 /** Null means the reset form should show the generic "link is on the way" state. */

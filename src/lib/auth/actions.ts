@@ -5,6 +5,7 @@ import { redirect } from 'next/navigation';
 import { authErrorMessage, passwordResetError } from '@/lib/auth/errors';
 import { originFromHost } from '@/lib/auth/origin';
 import { safeNext } from '@/lib/auth/paths';
+import { oauthProvider, providerEnabled } from '@/lib/auth/providers';
 import { createClient } from '@/lib/supabase/server';
 import { supabaseEnv } from '@/lib/supabase/env';
 
@@ -46,6 +47,28 @@ export async function signIn(_prev: AuthFormState, formData: FormData): Promise<
   const { error } = await supabase.auth.signInWithPassword({ email, password, options: captchaFrom(formData) });
   if (error) return { status: 'error', error: authErrorMessage(error), email };
   redirect(next);
+}
+
+export async function signInWithProvider(_prev: AuthFormState, formData: FormData): Promise<AuthFormState> {
+  const blocked = configured();
+  if (blocked) return blocked;
+  const provider = oauthProvider(formData.get('provider'));
+  if (!provider) return { status: 'error', error: 'Pick GitHub, X or Google.' };
+  const next = safeNext(String(formData.get('next') ?? ''), '/brief');
+
+  const env = supabaseEnv();
+  if (env && (await providerEnabled(env.url, env.key, provider.id)) === false) {
+    return { status: 'error', error: `${provider.label} sign-in is not switched on yet. Use your email and password for now.` };
+  }
+
+  const origin = await requestOrigin();
+  const supabase = await createClient();
+  const { data, error } = await supabase.auth.signInWithOAuth({
+    provider: provider.id,
+    options: { redirectTo: `${origin}/auth/callback?next=${encodeURIComponent(next)}`, skipBrowserRedirect: true }
+  });
+  if (error || !data?.url) return { status: 'error', error: authErrorMessage(error) };
+  redirect(data.url);
 }
 
 export async function signUp(_prev: AuthFormState, formData: FormData): Promise<AuthFormState> {

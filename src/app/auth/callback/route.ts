@@ -15,6 +15,12 @@ export async function GET(request: Request) {
     return NextResponse.redirect(failed);
   }
 
+  // GitHub, X or Google sent the person back without a code: they cancelled, or the provider refused.
+  if (url.searchParams.get('error')) {
+    failed.searchParams.set('error', 'oauth');
+    return NextResponse.redirect(failed);
+  }
+
   const code = url.searchParams.get('code');
   if (!code) return NextResponse.redirect(failed);
 
