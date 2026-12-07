@@ -4,10 +4,11 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
-import audioread.exceptions
 import librosa
 import numpy as np
+import soundfile
 from fastapi import FastAPI, File, HTTPException, UploadFile, status
+from librosa.util.exceptions import ParameterError
 from pydantic import BaseModel
 
 app = FastAPI(title="Musaix Audio API", version="0.1.0")
@@ -79,7 +80,8 @@ async def analyze_audio(file: UploadFile = File(...)) -> AnalysisResponse:
             OSError,
             RuntimeError,
             ValueError,
-            audioread.exceptions.DecodeError,
+            ParameterError,
+            soundfile.SoundFileError,
         ) as exc:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
