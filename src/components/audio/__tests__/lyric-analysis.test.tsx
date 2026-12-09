@@ -16,7 +16,8 @@ describe('lyric analysis panel', () => {
     const stats = screen.getByText('Lines').closest('div')!;
     expect(within(stats).getByText('4')).toBeInTheDocument();
     expect(screen.getAllByText('AA', { selector: 'b' })).toHaveLength(2);
-    expect(screen.getByText('×2')).toBeInTheDocument();
+    const repeated = screen.getByRole('heading', { name: 'Repeated lines' }).parentElement!;
+    expect(within(repeated).getByRole('listitem')).toHaveTextContent('“No L, no L” ×2');
     expect(screen.queryByText('Syllables per beat')).not.toBeInTheDocument();
   });
 
