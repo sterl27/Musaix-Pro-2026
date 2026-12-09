@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import path from 'node:path';
 
 test('lyric analysis runs on the Audio page while signed out', async ({ page }) => {
   const errors: string[] = [];
