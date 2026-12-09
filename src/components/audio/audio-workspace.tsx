@@ -9,7 +9,8 @@ import { TrackRepository, validateAudioFile } from '@/lib/audio/track-repository
 import type { MusaixTrack } from '@/types/musaix-supabase';
 import { useAudio } from './audio-provider';
 import { formatTime } from './global-player';
-import { LyricAnalysisPanel } from './lyric-analysis';
+import { detectTempo } from '@/lib/audio/detect-tempo';
+import { LyricAnalysisPanel, type SongTempo } from './lyric-analysis';
 export function AudioWorkspace() {
   const audio = useAudio();
   const clientRef = useRef<SupabaseClient | null>(null);
@@ -21,6 +22,7 @@ export function AudioWorkspace() {
   const [email,setEmail]=useState(''); const [password,setPassword]=useState('');
   const [user,setUser]=useState<string|null>(null); const [tracks,setTracks]=useState<MusaixTrack[]>([]);
   const [file,setFile]=useState<File|null>(null); const [busy,setBusy]=useState(false); const [dragging,setDragging]=useState(false);
+  const [songTempo,setSongTempo]=useState<SongTempo|null>(null);
   const [message,setMessage]=useState(''); const [error,setError]=useState(''); const [configured]=useState(Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY));
   useEffect(()=>{
     mounted.current=true;
@@ -49,7 +51,11 @@ export function AudioWorkspace() {
       if(!mounted.current||token!==selection.current)return;
       const src=URL.createObjectURL(chosen);
       setFile(chosen);
-      await audio.select({id:crypto.randomUUID(),title:chosen.name.replace(/\.(wav|mp3)$/i,''),src,release:()=>URL.revokeObjectURL(src)});
+      const title=chosen.name.replace(/\.(wav|mp3)$/i,'');
+      // Tempo detection decodes the file in this browser for lyric flow; nothing is uploaded.
+      setSongTempo({status:'detecting',name:title});
+      void detectTempo(chosen).then(estimate=>{if(mounted.current&&token===selection.current)setSongTempo(estimate?{status:'found',name:title,bpm:estimate.bpm,confidence:estimate.confidence}:{status:'missing',name:title});});
+      await audio.select({id:crypto.randomUUID(),title,src,release:()=>URL.revokeObjectURL(src)});
       if(mounted.current)setMessage('Opened locally. Your file stays on this device until you save it.');
     }catch(e){if(mounted.current){setError(e instanceof Error?e.message:'Unable to open audio.');setMessage('');}}
   }
@@ -72,7 +78,7 @@ export function AudioWorkspace() {
       <input ref={input} type="file" aria-label="Choose audio file" className="audio-sr-only" accept=".wav,.mp3,audio/wav,audio/mpeg" disabled={busy} onChange={event=>{void openFile(event.target.files?.[0]);event.target.value='';}}/>
     </section>
     <div className="audio-message" role={error?'alert':'status'}>{error||message}</div>
-    <LyricAnalysisPanel/>
+    <LyricAnalysisPanel songTempo={songTempo}/>
     <section className="audio-section" aria-label="Private library"><div className="audio-row"><h2>Your library</h2><span className="audio-section-note">{user?'Private · Only you':'Sign in to save your songs'}</span></div>
       {user?<div className="audio-row" style={{marginTop:16}}><span className="audio-section-note">{user}</span><button className="audio-secondary" disabled={busy} onClick={()=>void signOut()}><LogOut size={14}/>Sign out</button></div>:configured?<details className="audio-auth"><summary>Sign in to your private library</summary><form onSubmit={signIn}><label>Email<input type="email" autoComplete="username" required value={email} onChange={e=>setEmail(e.target.value)}/></label><label>Password<input type="password" autoComplete="current-password" required value={password} onChange={e=>setPassword(e.target.value)}/></label><button className="audio-primary" disabled={busy}>{busy?'Signing in…':'Sign in'}<ArrowUpRight size={15}/></button></form><p className="audio-section-note"><Link href="/sign-up">Create an account</Link> · <Link href="/forgot-password">Forgot password</Link></p></details>:<p className="audio-empty">Local playback is ready. Private library access needs cloud configuration.</p>}
       {tracks.length?<ol className="audio-tracklist">{tracks.map((track,i)=><li key={track.id}><span className="audio-index">{String(i+1).padStart(2,'0')}</span><div className="audio-title"><strong>{track.title}</strong><span>{track.artist||'Your upload'}{track.duration_sec?` · ${formatTime(track.duration_sec)}`:''}</span></div><span className="audio-badge">Private</span><button className="audio-icon" aria-label={`Play ${track.title}`} onClick={()=>void audio.select(repository().toAudioTrack(track))}><Play size={17}/></button><button className="audio-icon" aria-label={`Queue ${track.title}`} onClick={()=>{audio.enqueue(repository().toAudioTrack(track));setMessage('Added to your queue.');}}><Plus size={18}/></button></li>)}</ol>:<div className="audio-empty">{user?'Your library is ready for its first song.':'Listen locally now. Sign in whenever you want to keep a track in your private library.'}</div>}

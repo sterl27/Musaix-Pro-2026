@@ -1,6 +1,6 @@
 'use client';
 import { useDeferredValue, useId, useMemo, useState, type CSSProperties } from 'react';
-import { Eraser } from 'lucide-react';
+import { Eraser, Gauge } from 'lucide-react';
 import { analyzeLyrics, MAX_LYRICS_CHARS, validBpm, type LyricAnalysis } from '@/lib/lyrics/analyze';
 
 const percent = (value: number) => `${Math.round(value * 100)}%`;
@@ -24,10 +24,40 @@ function Stats({ analysis }: { analysis: LyricAnalysis }) {
   return <dl className="lyric-stats">{items.map(([label, value, note]) => <div key={label}><dt>{label}</dt><dd>{value}</dd>{note ? <span>{note}</span> : null}</div>)}</dl>;
 }
 
-export function LyricAnalysisPanel() {
+/** Tempo detected from the song opened on the Audio page. A new object means a new detection result. */
+export type SongTempo =
+  | { status: 'detecting'; name: string }
+  | { status: 'found'; name: string; bpm: number; confidence: number }
+  | { status: 'missing'; name: string };
+
+const LOW_CONFIDENCE = 0.25;
+
+function tempoNote(song: SongTempo | null, usingSong: boolean): string {
+  if (song?.status === 'detecting') return `Finding the tempo of “${song.name}”…`;
+  if (song?.status === 'missing') return `Couldn’t find a tempo in “${song.name}”. Type one to estimate flow.`;
+  if (song?.status === 'found' && usingSong) {
+    return song.confidence < LOW_CONFIDENCE
+      ? `Tempo from “${song.name}” is a rough guess. Change it if it sounds off.`
+      : `Tempo from “${song.name}”. Change it if the song feels half or double time.`;
+  }
+  return 'Add a tempo, or open a song above to fill it in. Each line counts as one bar of 4 beats.';
+}
+
+export function LyricAnalysisPanel({ songTempo = null }: { songTempo?: SongTempo | null }) {
   const ids = useId();
   const [text, setText] = useState('');
   const [tempo, setTempo] = useState('');
+  const [usingSong, setUsingSong] = useState(false);
+  const [seenSong, setSeenSong] = useState<SongTempo | null>(null);
+  // Adjust state while rendering when a new detection arrives: a found tempo fills the field,
+  // and a song with no tempo clears one that came from the previous song (typed tempos stay).
+  if (songTempo !== seenSong) {
+    setSeenSong(songTempo);
+    if (songTempo?.status === 'found') { setTempo(String(songTempo.bpm)); setUsingSong(true); }
+    else if (songTempo?.status === 'missing' && usingSong) { setTempo(''); setUsingSong(false); }
+  }
+  const songBpm = songTempo?.status === 'found' ? String(songTempo.bpm) : null;
+  const showingSong = songBpm !== null && tempo === songBpm;
   const deferredText = useDeferredValue(text);
   const enteredBpm = tempo.trim() ? Number(tempo) : null;
   const bpm = validBpm(enteredBpm);
@@ -43,10 +73,11 @@ export function LyricAnalysisPanel() {
       </div>
       <div className="lyric-side">
         <div className="lyric-field"><label htmlFor={`${ids}-bpm`}>Tempo (BPM)</label>
-          <input id={`${ids}-bpm`} type="number" inputMode="decimal" min={40} max={240} step="any" placeholder="Optional" value={tempo} aria-invalid={Boolean(tempoError)} aria-describedby={`${ids}-tempo`} onChange={(event) => setTempo(event.target.value)} />
+          <input id={`${ids}-bpm`} type="number" inputMode="decimal" min={40} max={240} step="any" placeholder="Optional" value={tempo} aria-invalid={Boolean(tempoError)} aria-describedby={`${ids}-tempo`} onChange={(event) => { setTempo(event.target.value); setUsingSong(false); }} />
         </div>
-        <p id={`${ids}-tempo`} className={tempoError ? 'lyric-error' : 'audio-section-note'}>{tempoError || 'Add a tempo to estimate flow. Each line counts as one bar of 4 beats.'}</p>
-        <button type="button" className="audio-secondary" disabled={!text && !tempo} onClick={() => { setText(''); setTempo(''); }}><Eraser size={14} />Clear lyrics</button>
+        <p id={`${ids}-tempo`} className={tempoError ? 'lyric-error' : 'audio-section-note'}>{tempoError || tempoNote(songTempo, showingSong)}</p>
+        {songBpm !== null && !showingSong ? <button type="button" className="audio-secondary" onClick={() => { setTempo(songBpm); setUsingSong(true); }}><Gauge size={14} />Use {songBpm} BPM from the song</button> : null}
+        <button type="button" className="audio-secondary" disabled={!text && !tempo} onClick={() => { setText(''); setTempo(''); setUsingSong(false); }}><Eraser size={14} />Clear lyrics</button>
       </div>
     </div>
     {analysis.lines.length ? <div className="lyric-results" aria-live="polite">
