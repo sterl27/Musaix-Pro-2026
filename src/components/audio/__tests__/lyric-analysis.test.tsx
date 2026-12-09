@@ -1,5 +1,6 @@
 import React from 'react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import type { SupabaseClient } from '@supabase/supabase-js';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { LyricAnalysisPanel, type SongTempo } from '../lyric-analysis';
 
@@ -95,5 +96,55 @@ describe('lyric analysis panel', () => {
     // A library song has no detected tempo, so a tempo from the previous song is cleared.
     rerender(<LyricAnalysisPanel songTempo={null} />);
     expect(tempo).toHaveValue(null);
+  });
+});
+
+describe('saving lyric reports', () => {
+  function account() {
+    const saved = { id: 'r1', title: 'Cold case on the streets at night', lyrics_text: LYRICS, bpm: 92, summary: { lines: 4, rhymeDensity: 1 }, created_at: '2026-12-09T15:00:00Z' };
+    const insert = vi.fn(() => ({ select: () => ({ single: async () => ({ data: saved, error: null }) }) }));
+    const limit = vi.fn(async () => ({ data: [] as unknown[], error: null }));
+    const from = vi.fn(() => ({ insert, select: () => ({ order: () => ({ limit }) }), delete: () => ({ eq: () => ({ select: async () => ({ data: [{ id: 'r1' }], error: null }) }) }) }));
+    const client = { auth: { getUser: async () => ({ data: { user: { id: 'owner' } }, error: null }) }, from } as unknown as SupabaseClient;
+    return { account: { client, key: 'owner' }, insert, limit, saved };
+  }
+
+  it('asks signed-out visitors to sign in and shows no save button', async () => {
+    render(<LyricAnalysisPanel accountsAvailable />);
+    fireEvent.change(screen.getByLabelText('Lyrics'), { target: { value: LYRICS } });
+    expect(await screen.findByText(/Sign in under Your library/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Save report/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Saved reports' })).not.toBeInTheDocument();
+  });
+
+  it('saves a report and lists it, then reopens a saved one', async () => {
+    const { account: acct, insert, limit, saved } = account();
+    render(<LyricAnalysisPanel account={acct} accountsAvailable />);
+    expect(await screen.findByText(/No saved reports yet/)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Lyrics'), { target: { value: LYRICS } });
+    fireEvent.change(screen.getByLabelText('Tempo (BPM)'), { target: { value: '92' } });
+    limit.mockResolvedValueOnce({ data: [saved], error: null });
+    fireEvent.click(await screen.findByRole('button', { name: 'Save report' }));
+    expect(await screen.findByRole('button', { name: 'Saved' })).toBeDisabled();
+    expect(insert).toHaveBeenCalledOnce();
+    expect(await screen.findByText(saved.title, { selector: 'strong' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear lyrics' }));
+    fireEvent.click(screen.getByRole('button', { name: `Open ${saved.title}` }));
+    expect(screen.getByLabelText('Lyrics')).toHaveValue(LYRICS);
+    expect(screen.getByLabelText('Tempo (BPM)')).toHaveValue(92);
+    expect(await screen.findByRole('button', { name: 'Saved' })).toBeDisabled();
+    fireEvent.change(screen.getByLabelText('Report title'), { target: { value: 'New name' } });
+    expect(screen.getByRole('button', { name: 'Save report' })).toBeEnabled();
+  });
+
+  it('does not carry a saved marker to another account', async () => {
+    const first = account();
+    const { rerender } = render(<LyricAnalysisPanel account={first.account} accountsAvailable />);
+    fireEvent.change(screen.getByLabelText('Lyrics'), { target: { value: LYRICS } });
+    fireEvent.click(await screen.findByRole('button', { name: 'Save report' }));
+    expect(await screen.findByRole('button', { name: 'Saved' })).toBeDisabled();
+    const second = account();
+    rerender(<LyricAnalysisPanel account={{ ...second.account, key: 'someone-else' }} accountsAvailable />);
+    expect(await screen.findByRole('button', { name: 'Save report' })).toBeEnabled();
   });
 });
