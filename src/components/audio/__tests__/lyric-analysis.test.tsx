@@ -81,5 +81,18 @@ describe('saving lyric reports', () => {
     expect(screen.getByLabelText('Lyrics')).toHaveValue(LYRICS);
     expect(screen.getByLabelText('Tempo (BPM)')).toHaveValue(92);
     expect(await screen.findByRole('button', { name: 'Saved' })).toBeDisabled();
+    fireEvent.change(screen.getByLabelText('Report title'), { target: { value: 'New name' } });
+    expect(screen.getByRole('button', { name: 'Save report' })).toBeEnabled();
+  });
+
+  it('does not carry a saved marker to another account', async () => {
+    const first = account();
+    const { rerender } = render(<LyricAnalysisPanel account={first.account} accountsAvailable />);
+    fireEvent.change(screen.getByLabelText('Lyrics'), { target: { value: LYRICS } });
+    fireEvent.click(await screen.findByRole('button', { name: 'Save report' }));
+    expect(await screen.findByRole('button', { name: 'Saved' })).toBeDisabled();
+    const second = account();
+    rerender(<LyricAnalysisPanel account={{ ...second.account, key: 'someone-else' }} accountsAvailable />);
+    expect(await screen.findByRole('button', { name: 'Save report' })).toBeEnabled();
   });
 });

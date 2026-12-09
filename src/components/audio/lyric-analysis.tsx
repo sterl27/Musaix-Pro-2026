@@ -2,6 +2,7 @@
 import { useDeferredValue, useId, useMemo, useState, type CSSProperties } from 'react';
 import { Eraser } from 'lucide-react';
 import { analyzeLyrics, MAX_LYRICS_CHARS, validBpm, type LyricAnalysis } from '@/lib/lyrics/analyze';
+import { defaultTitle } from '@/lib/lyrics/reports';
 import { SavedLyricReports, SaveLyricReport, type ReportAccount } from './lyric-reports';
 
 const percent = (value: number) => `${Math.round(value * 100)}%`;
@@ -37,7 +38,8 @@ export function LyricAnalysisPanel({ account = null, accountsAvailable = false }
   const bpm = validBpm(enteredBpm);
   const analysis = useMemo(() => analyzeLyrics(deferredText, { bpm }), [deferredText, bpm]);
   const tempoError = tempo.trim() && !bpm ? 'Use a tempo between 40 and 240 BPM.' : '';
-  const currentKey = `${text.trim()}\u0000${bpm ?? ''}`;
+  const reportKey = (lyrics: string, tempoBpm: number | null, name: string) => [account?.key ?? '', lyrics.trim(), tempoBpm ?? '', name.trim() || defaultTitle(lyrics)].join('\u0000');
+  const currentKey = reportKey(text, bpm, title);
   const upToDate = deferredText === text;
 
   return <section className="audio-section lyric-panel" aria-labelledby={`${ids}-title`}>
@@ -73,6 +75,6 @@ export function LyricAnalysisPanel({ account = null, accountsAvailable = false }
       </div>
       <p className="audio-section-note lyric-footnote">Estimates come from spelling, not sound, so slant rhymes and accents can be missed.</p>
     </div> : <div className="audio-empty">{text.trim() ? 'Analyzing…' : 'Your analysis shows up here as you paste or type.'}</div>}
-    {account ? <SavedLyricReports account={account} version={reportsVersion} onOpen={(report) => { setText(report.lyrics_text); setTempo(report.bpm === null ? '' : String(Number(report.bpm))); setTitle(report.title); setSavedKey(`${report.lyrics_text.trim()}\u0000${validBpm(report.bpm === null ? null : Number(report.bpm)) ?? ''}`); }} /> : null}
+    {account ? <SavedLyricReports account={account} version={reportsVersion} onOpen={(report) => { setText(report.lyrics_text); setTempo(report.bpm === null ? '' : String(Number(report.bpm))); setTitle(report.title); setSavedKey(reportKey(report.lyrics_text, validBpm(report.bpm === null ? null : Number(report.bpm)), report.title)); }} /> : null}
   </section>;
 }
