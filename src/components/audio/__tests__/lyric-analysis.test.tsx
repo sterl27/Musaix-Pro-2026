@@ -48,34 +48,52 @@ describe('lyric analysis panel', () => {
     const { rerender } = render(<LyricAnalysisPanel songTempo={null} />);
     fireEvent.change(screen.getByLabelText('Lyrics'), { target: { value: LYRICS } });
     const tempo = screen.getByLabelText('Tempo (BPM)');
-    rerender(<LyricAnalysisPanel songTempo={{ status: 'detecting', name: 'Night Drive' }} />);
+    rerender(<LyricAnalysisPanel songTempo={{ id: 'a', status: 'detecting', name: 'Night Drive' }} />);
     expect(screen.getByText('Finding the tempo of “Night Drive”…')).toBeInTheDocument();
-    rerender(<LyricAnalysisPanel songTempo={{ status: 'found', name: 'Night Drive', bpm: 92, confidence: 0.9 }} />);
+    const nightDrive: SongTempo = { id: 'a', status: 'found', name: 'Night Drive', bpm: 92, confidence: 0.9 };
+    rerender(<LyricAnalysisPanel songTempo={nightDrive} />);
     expect(tempo).toHaveValue(92);
     expect(await screen.findByText('Syllables per beat')).toBeInTheDocument();
     expect(screen.getByText(/Tempo from “Night Drive”/)).toBeInTheDocument();
 
     fireEvent.change(tempo, { target: { value: '184' } });
+    rerender(<LyricAnalysisPanel songTempo={nightDrive} />);
     expect(tempo).toHaveValue(184);
     fireEvent.click(screen.getByRole('button', { name: 'Use 92 BPM from the song' }));
     expect(tempo).toHaveValue(92);
 
-    const next: SongTempo = { status: 'found', name: 'Second Song', bpm: 140, confidence: 0.1 };
-    rerender(<LyricAnalysisPanel songTempo={next} />);
+    const second: SongTempo = { id: 'b', status: 'found', name: 'Second Song', bpm: 140, confidence: 0.1 };
+    rerender(<LyricAnalysisPanel songTempo={second} />);
     expect(tempo).toHaveValue(140);
     expect(screen.getByText(/rough guess/)).toBeInTheDocument();
+    // Going back to the first song (Previous or the queue) brings back its tempo.
+    rerender(<LyricAnalysisPanel songTempo={nightDrive} />);
+    expect(tempo).toHaveValue(92);
   });
 
-  it('clears a song tempo when the next song has none, but keeps a typed one', () => {
-    const { rerender } = render(<LyricAnalysisPanel songTempo={{ status: 'found', name: 'A', bpm: 100, confidence: 1 }} />);
+  it('keeps a tempo typed while the song is still being analyzed', () => {
+    const { rerender } = render(<LyricAnalysisPanel songTempo={{ id: 'a', status: 'detecting', name: 'A' }} />);
     const tempo = screen.getByLabelText('Tempo (BPM)');
-    rerender(<LyricAnalysisPanel songTempo={{ status: 'found', name: 'A', bpm: 100, confidence: 1 }} />);
+    fireEvent.change(tempo, { target: { value: '88' } });
+    rerender(<LyricAnalysisPanel songTempo={{ id: 'a', status: 'found', name: 'A', bpm: 100, confidence: 1 }} />);
+    expect(tempo).toHaveValue(88);
+    expect(screen.getByRole('button', { name: 'Use 100 BPM from the song' })).toBeInTheDocument();
+  });
+
+  it('clears a song tempo when the playing song has none, but keeps a typed one', () => {
+    const { rerender } = render(<LyricAnalysisPanel songTempo={{ id: 'a', status: 'found', name: 'A', bpm: 100, confidence: 1 }} />);
+    const tempo = screen.getByLabelText('Tempo (BPM)');
     expect(tempo).toHaveValue(100);
-    rerender(<LyricAnalysisPanel songTempo={{ status: 'missing', name: 'B' }} />);
+    rerender(<LyricAnalysisPanel songTempo={{ id: 'b', status: 'missing', name: 'B' }} />);
     expect(tempo).toHaveValue(null);
     expect(screen.getByText('Couldn’t find a tempo in “B”. Type one to estimate flow.')).toBeInTheDocument();
     fireEvent.change(tempo, { target: { value: '88' } });
-    rerender(<LyricAnalysisPanel songTempo={{ status: 'missing', name: 'C' }} />);
+    rerender(<LyricAnalysisPanel songTempo={{ id: 'c', status: 'missing', name: 'C' }} />);
     expect(tempo).toHaveValue(88);
+    rerender(<LyricAnalysisPanel songTempo={{ id: 'd', status: 'found', name: 'D', bpm: 120, confidence: 1 }} />);
+    expect(tempo).toHaveValue(120);
+    // A library song has no detected tempo, so a tempo from the previous song is cleared.
+    rerender(<LyricAnalysisPanel songTempo={null} />);
+    expect(tempo).toHaveValue(null);
   });
 });
