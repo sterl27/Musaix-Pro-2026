@@ -2,6 +2,7 @@
 import { useDeferredValue, useId, useMemo, useState, type CSSProperties } from 'react';
 import { Eraser } from 'lucide-react';
 import { analyzeLyrics, MAX_LYRICS_CHARS, validBpm, type LyricAnalysis } from '@/lib/lyrics/analyze';
+import { SavedLyricReports, SaveLyricReport, type ReportAccount } from './lyric-reports';
 
 const percent = (value: number) => `${Math.round(value * 100)}%`;
 const rhymeStyle = (letter: string): CSSProperties | undefined =>
@@ -24,18 +25,23 @@ function Stats({ analysis }: { analysis: LyricAnalysis }) {
   return <dl className="lyric-stats">{items.map(([label, value, note]) => <div key={label}><dt>{label}</dt><dd>{value}</dd>{note ? <span>{note}</span> : null}</div>)}</dl>;
 }
 
-export function LyricAnalysisPanel() {
+export function LyricAnalysisPanel({ account = null, accountsAvailable = false }: { account?: ReportAccount | null; accountsAvailable?: boolean } = {}) {
   const ids = useId();
   const [text, setText] = useState('');
   const [tempo, setTempo] = useState('');
+  const [title, setTitle] = useState('');
+  const [savedKey, setSavedKey] = useState<string | null>(null);
+  const [reportsVersion, setReportsVersion] = useState(0);
   const deferredText = useDeferredValue(text);
   const enteredBpm = tempo.trim() ? Number(tempo) : null;
   const bpm = validBpm(enteredBpm);
   const analysis = useMemo(() => analyzeLyrics(deferredText, { bpm }), [deferredText, bpm]);
   const tempoError = tempo.trim() && !bpm ? 'Use a tempo between 40 and 240 BPM.' : '';
+  const currentKey = `${text.trim()}\u0000${bpm ?? ''}`;
+  const upToDate = deferredText === text;
 
   return <section className="audio-section lyric-panel" aria-labelledby={`${ids}-title`}>
-    <div className="audio-row"><h2 id={`${ids}-title`}>Lyric analysis</h2><span className="audio-section-note">Runs on this device · Nothing is saved</span></div>
+    <div className="audio-row"><h2 id={`${ids}-title`}>Lyric analysis</h2><span className="audio-section-note">{account ? 'Runs on this device · Saved only when you choose' : 'Runs on this device · Nothing is saved'}</span></div>
     <p className="lyric-intro">Paste your lyrics to see sections, rhyme scheme, syllables and flow. Start a section with a header like [Verse 1] or [Hook], or leave a blank line between sections.</p>
     <div className="lyric-inputs">
       <div className="lyric-field lyric-lyrics"><label htmlFor={`${ids}-lyrics`}>Lyrics</label>
@@ -46,10 +52,11 @@ export function LyricAnalysisPanel() {
           <input id={`${ids}-bpm`} type="number" inputMode="decimal" min={40} max={240} step="any" placeholder="Optional" value={tempo} aria-invalid={Boolean(tempoError)} aria-describedby={`${ids}-tempo`} onChange={(event) => setTempo(event.target.value)} />
         </div>
         <p id={`${ids}-tempo`} className={tempoError ? 'lyric-error' : 'audio-section-note'}>{tempoError || 'Add a tempo to estimate flow. Each line counts as one bar of 4 beats.'}</p>
-        <button type="button" className="audio-secondary" disabled={!text && !tempo} onClick={() => { setText(''); setTempo(''); }}><Eraser size={14} />Clear lyrics</button>
+        <button type="button" className="audio-secondary" disabled={!text && !tempo} onClick={() => { setText(''); setTempo(''); setTitle(''); setSavedKey(null); }}><Eraser size={14} />Clear lyrics</button>
       </div>
     </div>
     {analysis.lines.length ? <div className="lyric-results" aria-live="polite">
+      <SaveLyricReport account={account} accountsAvailable={accountsAvailable} title={title} onTitle={setTitle} lyrics={text} bpm={bpm} analysis={upToDate && !tempoError ? analysis : null} saved={savedKey === currentKey} onSaved={() => { setSavedKey(currentKey); setReportsVersion((v) => v + 1); }} />
       <Stats analysis={analysis} />
       {analysis.flow?.densestLine ? <p className="lyric-callout">Busiest line: “{analysis.flow.densestLine.text}”, about {analysis.flow.densestLine.syllablesPerBeat} syllables per beat.</p> : null}
       <ol className="lyric-sections">{analysis.sections.map((section) => <li key={section.id}>
@@ -66,5 +73,6 @@ export function LyricAnalysisPanel() {
       </div>
       <p className="audio-section-note lyric-footnote">Estimates come from spelling, not sound, so slant rhymes and accents can be missed.</p>
     </div> : <div className="audio-empty">{text.trim() ? 'Analyzing…' : 'Your analysis shows up here as you paste or type.'}</div>}
+    {account ? <SavedLyricReports account={account} version={reportsVersion} onOpen={(report) => { setText(report.lyrics_text); setTempo(report.bpm === null ? '' : String(Number(report.bpm))); setTitle(report.title); setSavedKey(`${report.lyrics_text.trim()}\u0000${validBpm(report.bpm === null ? null : Number(report.bpm)) ?? ''}`); }} /> : null}
   </section>;
 }
