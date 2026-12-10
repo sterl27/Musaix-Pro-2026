@@ -17,6 +17,16 @@ const PLAYERLESS = new Set(['/visualizer']);
 
 const SAFE_ORIGIN = 'https://sterlai.com';
 
+/** The front door. It draws its own full screen, so the shared nav and player stay off it. */
+export const LANDING_PATH = '/';
+
+/** Where the front door's Enter action leads, and where the nav's home link points. */
+export const APP_HOME_PATH = '/home';
+
+export function isLandingRoute(pathname: string): boolean {
+  return pathname === LANDING_PATH;
+}
+
 /**
  * Accept only a same-origin path. URL parsers drop tab, CR, and LF before
  * resolving, so `/\t/evil.example` becomes `https://evil.example`. Those
@@ -43,7 +53,7 @@ export function isQuietRoute(pathname: string): boolean {
 }
 
 export function hidesGlobalPlayer(pathname: string): boolean {
-  return isQuietRoute(pathname) || PLAYERLESS.has(pathname);
+  return isQuietRoute(pathname) || PLAYERLESS.has(pathname) || isLandingRoute(pathname);
 }
 
 /** Where the proxy should send this request, or null to continue. */

@@ -1,7 +1,7 @@
 import React from 'react';
 import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import Home from '../page';
+import Home from '../home/page';
 
 describe('home', () => {
   it('opens on the suite thesis and the live rooms', () => {
