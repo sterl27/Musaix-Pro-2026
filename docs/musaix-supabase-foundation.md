@@ -46,6 +46,8 @@ auth.uid() = user_id
 
 Backend workers should use the service role key only on trusted server-side routes.
 
+`musaix_analysis_jobs` is hardened separately. See `docs/musaix-analysis-jobs-rls.md` before applying that migration. Service role bypasses RLS for the audio API workers.
+
 ## UI Mapping
 
 | UI Area | Supabase Source |
