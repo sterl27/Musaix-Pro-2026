@@ -7,7 +7,7 @@ import { AppFrame } from '@/components/gateway/app-frame';
 import { SiteNav } from '@/components/site/site-nav';
 
 const sans = Instrument_Sans({ subsets: ['latin'], variable: '--font-sans', display: 'swap' });
-const serif = Instrument_Serif({ subsets: ['latin'], weight: '400', variable: '--font-serif', display: 'swap' });
+const serif = Instrument_Serif({ subsets: ['latin'], weight: '400', style: ['normal', 'italic'], variable: '--font-serif', display: 'swap' });
 
 const description = 'Artist-first music production. You write the creative brief. AI stays an instrument, never the hand.';
 
