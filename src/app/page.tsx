@@ -1,11 +1,12 @@
 import type { Metadata } from 'next';
-import { HeroLanding } from '@/components/landing/hero-landing';
+import { StudioLanding } from '@/components/landing3d/studio-landing';
 
 export const metadata: Metadata = {
   title: { absolute: 'Musaix Pro' },
   description: 'Artist-first music production. AI is the instrument, never the hand.',
 };
 
+/** The front door. A Signal (components/landing/hero-landing) is kept in the code but no longer routed. */
 export default function LandingRoute() {
-  return <HeroLanding />;
+  return <StudioLanding />;
 }

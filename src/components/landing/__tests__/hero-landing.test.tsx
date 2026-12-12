@@ -5,7 +5,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const router = vi.hoisted(() => ({ push: vi.fn(), prefetch: vi.fn() }));
 vi.mock('next/navigation', () => ({ useRouter: () => router, usePathname: () => '/' }));
 
-import LandingRoute from '@/app/page';
+import { HeroLanding } from '@/components/landing/hero-landing';
+
+const LandingRoute = () => <HeroLanding />;
 
 function setReducedMotion(reduce: boolean) {
   window.matchMedia = vi.fn().mockImplementation((query: string) => ({
@@ -16,7 +18,7 @@ function setReducedMotion(reduce: boolean) {
   })) as unknown as typeof window.matchMedia;
 }
 
-describe('front door', () => {
+describe('A Signal (kept, not routed)', () => {
   beforeEach(() => {
     router.push.mockReset();
     router.prefetch.mockReset();
