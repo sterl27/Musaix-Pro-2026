@@ -6,7 +6,7 @@ import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/ca
 
 export const metadata: Metadata = {
   title: 'Home',
-  description: 'Artist-first music production. AI is the instrument, never the hand. Studio, Audio, Canvas, Research, and Visualizer are live.',
+  description: 'Artist-first music production. AI is the instrument, never the hand. Studio, Audio, Canvas, Research, Visualizer, and Lyric Map are live.',
 };
 
 type HomeRoom = { href: string; index: string; name: string; line: string };
@@ -41,6 +41,12 @@ const rooms: readonly HomeRoom[] = [
     index: '05',
     name: 'Visualizer',
     line: 'Watch the microphone or a local file as bars, rings, and waves. Nothing is uploaded.',
+  },
+  {
+    href: '/lyric-map',
+    index: '06',
+    name: 'Lyric Map',
+    line: 'Paste a verse or import one public Suno song and walk the rhymes. The map stays in the browser.',
   },
 ];
 
@@ -119,7 +125,7 @@ export default function HomePage() {
             AI is the instrument, never the hand.
           </h1>
           <p className="mt-4 max-w-xl text-base leading-relaxed text-muted-foreground md:mt-5 md:text-lg md:leading-7">
-            Musaix Pro keeps the artist in the chair. Studio, Audio, Canvas, Research, and Visualizer are open.
+            Musaix Pro keeps the artist in the chair. Studio, Audio, Canvas, Research, Visualizer, and Lyric Map are open.
           </p>
           <div className="mt-8 flex flex-col gap-3 sm:flex-row">
             <Button asChild size="lg" className="w-full font-black uppercase tracking-widest sm:w-auto">
@@ -134,7 +140,7 @@ export default function HomePage() {
           </div>
         </section>
 
-        <section aria-label="Rooms" className="grid grid-cols-1 gap-4 pb-2 md:grid-cols-2 md:gap-5 xl:grid-cols-5">
+        <section aria-label="Rooms" className="grid grid-cols-1 gap-4 pb-2 md:grid-cols-2 md:gap-5 xl:grid-cols-3">
           {rooms.map((room) => (
             <Link key={room.href} href={room.href} className="group block h-full rounded-xl focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring">
               <Card className="h-full border-border bg-card/90 shadow-none transition-colors group-hover:border-primary group-hover:bg-accent">

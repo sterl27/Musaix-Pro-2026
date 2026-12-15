@@ -1,7 +1,7 @@
 import type { MetadataRoute } from 'next';
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  const paths = ['/', '/home', '/investors', '/sign-in', '/sign-up', '/forgot-password', '/privacy', '/terms', '/audio', '/studio', '/canvas', '/research', '/visualizer'];
+  const paths = ['/', '/home', '/investors', '/sign-in', '/sign-up', '/forgot-password', '/privacy', '/terms', '/audio', '/studio', '/canvas', '/research', '/visualizer', '/lyric-map'];
   return paths.map(path => ({
     url: `https://sterlai.com${path === '/' ? '' : path}`,
     changeFrequency: path === '/' ? 'weekly' : 'monthly',
