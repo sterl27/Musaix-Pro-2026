@@ -1,0 +1,6 @@
+{
+  "recordings": [
+    {"id":"demo-studio","title":"Fixture Song","artist":"Example Artist","version":"Studio bounce","duration_ms":180000},
+    {"id":"demo-alt","title":"Fixture Song","artist":"Example Artist","version":"Alternate bounce","duration_ms":176000}
+  ]
+}
