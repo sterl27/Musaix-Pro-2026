@@ -125,6 +125,24 @@ pip install -r requirements.txt
 uvicorn main:app --reload --port 8080
 ```
 
+## Editor tooling
+
+`.cursor/mcp.json` configures MCP servers for Cursor, and `.vscode/extensions.json` lists recommended extensions (ESLint, Tailwind CSS IntelliSense, Vitest, Playwright, Supabase, Python).
+
+| Server | Transport | Why |
+|---|---|---|
+| `supabase` | remote, `https://mcp.supabase.com/mcp` | Inspect the live project `xexzplnyzblflucfvbwt` (schema, advisors, logs). Pinned to that project and `read_only=true`. |
+| `vercel` | remote, `https://mcp.vercel.com` | Deployments, build and runtime logs, AI Gateway. |
+| `playwright` | `npx @playwright/mcp@latest` | Drive a browser alongside the existing `e2e/` suite. |
+
+Required env vars: none. The two remote servers sign in with OAuth in the browser, and Playwright needs no credentials. No secrets belong in `mcp.json`; if a server ever needs one, reference it as `${env:VAR_NAME}` and add it to this table.
+
+Setup:
+
+1. Open the repo in Cursor and enable the servers under Settings > MCP. Approve the Supabase and Vercel sign-in prompts.
+2. Remove `&read_only=true` from the Supabase URL only if you deliberately want write access. Apply schema changes through `supabase/migrations`, not through the MCP server.
+3. Accept the recommended extensions when prompted.
+
 ## Build Order
 
 1. Keep `/canvas` stable.
