@@ -265,11 +265,17 @@ def sections(y: np.ndarray, sr: int, max_sections: int = 10) -> list[dict]:
     times = list(librosa.frames_to_time(bounds, sr=sr, hop_length=hop)) + [dur]
     rms = librosa.feature.rms(y=y, hop_length=hop)[0]
     rms_t = librosa.frames_to_time(np.arange(len(rms)), sr=sr, hop_length=hop)
+    # Fold slivers under 1 s into the section before them, so the sections always cover the whole song.
+    edges = [float(times[0])]
+    for t in times[1:]:
+        if float(t) - edges[-1] >= 1 or len(edges) == 1:
+            edges.append(float(t))
+        else:
+            edges[-1] = float(t)
+    if len(edges) > 2 and edges[1] - edges[0] < 1:
+        del edges[1]
     out = []
-    for i in range(len(times) - 1):
-        a, b = float(times[i]), float(times[i + 1])
-        if b - a < 1:
-            continue
+    for a, b in zip(edges, edges[1:]):
         mask = (rms_t >= a) & (rms_t < b)
         out.append({"start": round(a, 2), "end": round(b, 2), "rms": float(np.mean(rms[mask])) if mask.any() else 0.0})
     peak = max((s["rms"] for s in out), default=0.0) or 1.0

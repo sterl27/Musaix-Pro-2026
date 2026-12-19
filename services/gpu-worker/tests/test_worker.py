@@ -243,3 +243,17 @@ def test_settings_must_be_complete(tmp_path):
     s.owner_user_id = "not-a-uuid"
     with pytest.raises(SystemExit):
         Supabase(s, session=FakeSession([]))
+
+
+def test_only_one_worker_runs_per_pc():
+    from musaix_worker.lock import acquire
+
+    first = acquire(port=47299)
+    assert first is not None
+    try:
+        assert acquire(port=47299) is None
+    finally:
+        first.close()
+    again = acquire(port=47299)
+    assert again is not None
+    again.close()

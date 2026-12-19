@@ -151,8 +151,13 @@ def main(argv: list[str] | None = None) -> int:
     if args.cmd == "index-library":
         return cmd_index_library(settings, args.folder)
 
+    from .lock import acquire
     from .worker import Worker
 
+    held = acquire()
+    if held is None:
+        print("The worker is already running on this PC (another window or the start-with-Windows shortcut).")
+        return 0
     worker = Worker(settings)
     if args.cmd == "once":
         n = worker.run_once()

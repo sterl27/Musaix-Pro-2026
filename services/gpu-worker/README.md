@@ -25,22 +25,24 @@ A 3-4 minute song takes roughly 1-2 minutes on a 4070 Super once the models are 
 
 ## Set up (Windows, once)
 
-You need Python 3.12 (`winget install Python.Python.3.12`) and a current NVIDIA driver.
-Then paste this one line into PowerShell:
+You need a current NVIDIA driver. Paste this one line into PowerShell:
 
 ```powershell
 irm https://raw.githubusercontent.com/sterl27/Musaix-Pro-2026/release-agent/services/gpu-worker/install.ps1 | iex
 ```
 
-It downloads the worker into `%USERPROFILE%\Musaix\gpu-worker`, installs PyTorch (CUDA) and the
-packages, then runs the guided setup (`configure.ps1`), which asks for:
+It downloads the worker into `%USERPROFILE%\Musaix\gpu-worker`, installs Python 3.12 and ffmpeg with
+winget if they are missing (winget shows its own agreement prompts the first time), installs PyTorch
+(CUDA) and the packages, then runs the guided setup (`configure.ps1`), which asks for:
 
 - your Supabase **service_role key**, typed hidden (dashboard > Project Settings > API Keys),
 - your Supabase **user id** (dashboard > Authentication > Users > your account),
 - the **drop folder** (default `C:\Musaix\Drop`).
 
 It writes them to `.env` (never printed, ignored by git, readable only by your Windows account),
-checks the GPU and the Supabase connection, and starts the worker. Running the line again updates
+checks the GPU and the Supabase connection, adds a shortcut to your Startup folder so the worker
+starts minimized each time you sign in to Windows (skip it with `setup-windows.ps1 -NoAutoStart`, or
+delete `Musaix GPU worker` from `shell:startup`), and starts the worker. Running the line again updates
 the code and keeps your settings. To change the settings later:
 `powershell -ExecutionPolicy Bypass -File .\configure.ps1 -Reset`.
 
