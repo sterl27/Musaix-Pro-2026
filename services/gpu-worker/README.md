@@ -25,30 +25,37 @@ A 3-4 minute song takes roughly 1-2 minutes on a 4070 Super once the models are 
 
 ## Set up (Windows, once)
 
-1. Install Python 3.12 from python.org (tick "Add to PATH") and a current NVIDIA driver.
-2. Install ffmpeg: `winget install Gyan.FFmpeg`
-3. In PowerShell, from this folder:
+You need Python 3.12 (`winget install Python.Python.3.12`) and a current NVIDIA driver.
+Then paste this one line into PowerShell:
 
-   ```powershell
-   .\setup-windows.ps1
-   ```
+```powershell
+irm https://raw.githubusercontent.com/sterl27/Musaix-Pro-2026/release-agent/services/gpu-worker/install.ps1 | iex
+```
 
-4. Open `.env` and fill in `SUPABASE_SERVICE_ROLE_KEY` (Supabase dashboard > Project Settings > API Keys)
-   and `MUSAIX_OWNER_USER_ID` (your Supabase user id). Set `MUSAIX_DROP_FOLDER` or leave it empty.
-5. Check everything:
+It downloads the worker into `%USERPROFILE%\Musaix\gpu-worker`, installs PyTorch (CUDA) and the
+packages, then runs the guided setup (`configure.ps1`), which asks for:
 
-   ```powershell
-   .\start-worker.ps1 -Check
-   ```
+- your Supabase **service_role key**, typed hidden (dashboard > Project Settings > API Keys),
+- your Supabase **user id** (dashboard > Authentication > Users > your account),
+- the **drop folder** (default `C:\Musaix\Drop`).
+
+It writes them to `.env` (never printed, ignored by git, readable only by your Windows account),
+checks the GPU and the Supabase connection, and starts the worker. Running the line again updates
+the code and keeps your settings. To change the settings later:
+`powershell -ExecutionPolicy Bypass -File .\configure.ps1 -Reset`.
+
+Already have the repo checked out? From this folder:
+`powershell -ExecutionPolicy Bypass -File .\setup-windows.ps1`
 
 ## Run
 
 ```powershell
-.\start-worker.ps1
+powershell -ExecutionPolicy Bypass -File "$env:USERPROFILE\Musaix\gpu-worker\start-worker.ps1"
 ```
 
 Leave the window open. Ctrl+C stops it. Jobs queued while it is off wait in the queue; jobs that were
-mid-run when the PC shut down go back in the queue the next time it starts.
+mid-run when the PC shut down go back in the queue the next time it starts. Add `-Check` to test the
+GPU and connection without starting.
 
 ### Drop folder
 
