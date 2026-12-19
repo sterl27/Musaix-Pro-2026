@@ -1,0 +1,48 @@
+---
+description: Musaix Pro house rules. Product stance, audio, data, security, shipping and stack conventions for every change in this repo.
+globs:
+alwaysApply: true
+---
+
+# Musaix Pro house rules
+
+"Artist sold separately. Agentic tools for pro music producers."
+
+## Product stance
+- Artist-first. Musaix is not an AI song generator. The artist makes the real song; AI does a producer's legwork.
+- Each AI tool has one specific job. Agents stay invisible to the artist.
+- Ableton Live 12 stays the DAW. Musaix drives it from outside and never rebuilds a DAW in the browser.
+
+## Audio and metrics
+- Measure audio before generating anything from it. AI interprets verified metrics and never invents a metric.
+- Real feature extraction runs in the Python audio service (`services/audio-api`, Librosa / NumPy / SciPy), not in a prompt.
+- Masters target -9 LUFS integrated and -1 dBTP true peak.
+- Heavy audio work goes to dedicated workers (the audio API, Cloud Run), not Next.js routes or Supabase.
+
+## ColdCase Rule
+- Export labels, filenames, tags and prompt text use style or genre words only. Never an artist's name.
+
+## Supabase
+- Supabase is state, identity, storage, realtime and memory. It is never the audio engine.
+- Active project: `xexzplnyzblflucfvbwt`. Reuse existing tables and buckets (`musaix_tracks`, private `musaix-audio`) before adding new ones.
+- Every table has RLS on with owner-only policies. No anon access.
+- The browser uses the publishable key only. The service-role key stays server-side.
+
+## Security
+- Every server route and server action checks the signed-in user before reading or writing private data.
+- Signed storage URLs stay short-lived and are re-issued only after re-checking ownership.
+
+## Shipping
+- Every change goes to a Vercel preview first. Production only on Sterling's explicit yes.
+- Work on a branch and open a PR. Nothing merges to `main` without his yes.
+- Before calling a change done, run `npm run typecheck`, `npm run lint`, `npm run test:run` and `npm run build`. For the audio API, `python -m pytest -q` in `services/audio-api`. These match CI.
+
+## Stack and layout
+- Next.js App Router, React, TypeScript (strict), Tailwind CSS 4, shadcn/ui (new-york, zinc, lucide icons), Vercel AI SDK / Gateway.
+- The app lives in `src/` with the `@/*` alias. Root-level legacy demo files (`App.tsx`, `index.tsx`, `types.ts`) are excluded from typecheck; don't build on them.
+- Routes in `src/app`, components in `src/components/<feature>`, logic in `src/lib/<feature>`.
+- Unit tests sit in `__tests__` folders next to the code (Vitest + Testing Library). E2E specs live in `e2e/` (Playwright, Chromium). Tests generate audio in memory; never commit private music.
+- Node.js 22+, install with `npm ci`.
+
+## Look and feel
+- Liquid Noir dark aesthetic. Keep new UI consistent with the existing dark theme.
