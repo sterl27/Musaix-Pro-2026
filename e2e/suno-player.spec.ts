@@ -87,3 +87,32 @@ test('floating Suno player switches accounts and plays a mocked clip', async ({ 
   await player.getByRole('slider', { name: 'Seek Suno track' }).fill('3');
   expect(errors).toEqual([]);
 });
+
+test('empty @musaixpro library falls back to @s73rl', async ({ page }) => {
+  await page.route('**/api/suno/library**', async route => {
+    const handle = new URL(route.request().url()).searchParams.get('handle');
+    const tracks = handle === 's73rl' ? [s73rlTrack] : [];
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        account: { handle, displayName: handle, avatarUrl: '', clipCount: tracks.length, profileUrl: `https://suno.com/@${handle}` },
+        tracks,
+        error: tracks.length ? null : `No public clips on @${handle} yet.`
+      })
+    });
+  });
+
+  await page.goto('/home');
+  const player = page.getByRole('region', { name: 'Suno player' });
+  await expect(player).toBeVisible();
+  await player.getByRole('button', { name: 'Expand Suno player' }).click();
+  await expect(player.getByRole('button', { name: '@s73rl' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(player.getByText('No public clips on @musaixpro yet. Opened @s73rl.')).toBeVisible();
+  await player.getByRole('button', { name: 'Tracklist' }).click();
+  await expect(player.getByRole('button', { name: /Night Drive/ })).toBeVisible();
+
+  await player.getByRole('button', { name: '@musaixpro' }).click();
+  await expect(player.getByRole('button', { name: '@musaixpro' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(player.getByText('No public clips on @musaixpro yet.')).toBeVisible();
+});

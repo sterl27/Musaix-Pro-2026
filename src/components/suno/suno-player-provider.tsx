@@ -19,6 +19,7 @@ type SunoPlayerContextValue = {
   error: string | null;
   libraryError: string | null;
   libraryLoading: boolean;
+  fallbackNotice: string | null;
   currentTime: number;
   duration: number;
   volume: number;
@@ -63,6 +64,7 @@ export function SunoPlayerProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<SunoPlayerContextValue['status']>('idle');
   const [error, setError] = useState<string | null>(null);
   const [libraryError, setLibraryError] = useState<string | null>(null);
+  const [fallbackNotice, setFallbackNotice] = useState<string | null>(null);
   const [loadedHandle, setLoadedHandle] = useState<SunoHandle | null>(null);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
@@ -158,17 +160,32 @@ export function SunoPlayerProvider({ children }: { children: ReactNode }) {
     if (candidate) await playTrack(candidate);
   }, [playTrack]);
 
+  const applyLibrary = useCallback((nextHandle: SunoHandle, payload: SunoLibraryResponse) => {
+    setAccount(payload.account);
+    setTracks(payload.tracks ?? []);
+    setQueue(payload.tracks ?? []);
+    queueRef.current = payload.tracks ?? [];
+    setLibraryError(payload.error);
+    setLoadedHandle(nextHandle);
+    if (!trackRef.current) setStatus('idle');
+  }, []);
+
+  const openFallbackLibrary = useCallback(() => {
+    setFallbackNotice('No public clips on @musaixpro yet. Opened @s73rl.');
+    setLoadedHandle(null);
+    setHandleState('s73rl');
+    try { localStorage.setItem(HANDLE_KEY, 's73rl'); } catch { /* private mode */ }
+  }, []);
+
   const loadLibrary = useCallback(async (nextHandle: SunoHandle) => {
     try {
       const response = await fetch(`/api/suno/library?handle=${encodeURIComponent(nextHandle)}`);
       const payload = (await response.json()) as SunoLibraryResponse;
-      setAccount(payload.account);
-      setTracks(payload.tracks ?? []);
-      setQueue(payload.tracks ?? []);
-      queueRef.current = payload.tracks ?? [];
-      setLibraryError(payload.error);
-      setLoadedHandle(nextHandle);
-      if (!trackRef.current) setStatus('idle');
+      if (nextHandle === 'musaixpro' && !handleTouched.current && isEmptyPublicLibrary(payload)) {
+        openFallbackLibrary();
+        return;
+      }
+      applyLibrary(nextHandle, payload);
     } catch {
       setTracks([]);
       setQueue([]);
@@ -177,7 +194,7 @@ export function SunoPlayerProvider({ children }: { children: ReactNode }) {
       setLoadedHandle(nextHandle);
       if (!trackRef.current) setStatus('error');
     }
-  }, []);
+  }, [applyLibrary, openFallbackLibrary]);
 
   useEffect(() => {
     const audio = new Audio();
@@ -186,7 +203,11 @@ export function SunoPlayerProvider({ children }: { children: ReactNode }) {
     const storedVolume = readStoredVolume();
     audio.volume = storedVolume;
     const hydrate = window.setTimeout(() => {
-      if (!handleTouched.current) setHandleState(readStoredHandle());
+      const storedHandle = readStoredHandle();
+      if (!handleTouched.current && storedHandle) {
+        handleTouched.current = true;
+        setHandleState(storedHandle);
+      }
       setVolumeState(storedVolume);
       setReady(true);
     }, 0);
@@ -241,13 +262,11 @@ export function SunoPlayerProvider({ children }: { children: ReactNode }) {
       .then(async response => (await response.json()) as SunoLibraryResponse)
       .then(payload => {
         if (cancelled) return;
-        setAccount(payload.account);
-        setTracks(payload.tracks ?? []);
-        setQueue(payload.tracks ?? []);
-        queueRef.current = payload.tracks ?? [];
-        setLibraryError(payload.error);
-        setLoadedHandle(handle);
-        if (!trackRef.current) setStatus('idle');
+        if (handle === 'musaixpro' && !handleTouched.current && isEmptyPublicLibrary(payload)) {
+          openFallbackLibrary();
+          return;
+        }
+        applyLibrary(handle, payload);
       })
       .catch(() => {
         if (cancelled) return;
@@ -261,7 +280,7 @@ export function SunoPlayerProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [handle, ready]);
+  }, [applyLibrary, handle, openFallbackLibrary, ready]);
 
   useEffect(() => { queueRef.current = queue; }, [queue]);
   useEffect(() => { shuffleRef.current = shuffle; }, [shuffle]);
@@ -290,6 +309,7 @@ export function SunoPlayerProvider({ children }: { children: ReactNode }) {
     setDuration(0);
     setStatus('idle');
     setError(null);
+    setFallbackNotice(null);
     setLoadedHandle(null);
     setHandleState(nextHandle);
     try { localStorage.setItem(HANDLE_KEY, nextHandle); } catch { /* private mode */ }
@@ -306,6 +326,7 @@ export function SunoPlayerProvider({ children }: { children: ReactNode }) {
     error,
     libraryError: libraryReady ? libraryError : null,
     libraryLoading: ready && !libraryReady,
+    fallbackNotice: libraryReady ? fallbackNotice : null,
     currentTime,
     duration: duration || track?.duration || 0,
     volume,
@@ -359,7 +380,7 @@ export function SunoPlayerProvider({ children }: { children: ReactNode }) {
       setLoadedHandle(null);
       return loadLibrary(handle);
     }
-  }), [account, currentTime, duration, error, handle, libraryError, libraryReady, loadLibrary, muted, next, pause, play, playTrack, previous, queue, ready, repeat, setHandle, shuffle, status, track, tracks, volume]);
+  }), [account, currentTime, duration, error, fallbackNotice, handle, libraryError, libraryReady, loadLibrary, muted, next, pause, play, playTrack, previous, queue, ready, repeat, setHandle, shuffle, status, track, tracks, volume]);
 
   return <SunoPlayerContext.Provider value={value}>{children}</SunoPlayerContext.Provider>;
 }
@@ -370,12 +391,16 @@ export function useSunoPlayer() {
   return value;
 }
 
-function readStoredHandle(): SunoHandle {
+function isEmptyPublicLibrary(payload: SunoLibraryResponse) {
+  return !(payload.tracks ?? []).length && (!payload.error || payload.error.startsWith('No public clips on @'));
+}
+
+function readStoredHandle(): SunoHandle | null {
   try {
     const stored = localStorage.getItem(HANDLE_KEY);
-    return isSunoHandle(stored) ? stored : 'musaixpro';
+    return isSunoHandle(stored) ? stored : null;
   } catch {
-    return 'musaixpro';
+    return null;
   }
 }
 

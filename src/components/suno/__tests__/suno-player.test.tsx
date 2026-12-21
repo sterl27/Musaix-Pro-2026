@@ -68,6 +68,29 @@ describe('floating Suno player', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Pause Suno track' }));
     expect(screen.getByRole('button', { name: 'Play Suno track' })).toBeInTheDocument();
   });
+
+  it('opens @s73rl when the default @musaixpro library has no public clips', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('handle=s73rl')) {
+        return json({ account: { handle: 's73rl', displayName: 'S73RL', avatarUrl: '', clipCount: 1, profileUrl: 'https://suno.com/@s73rl' }, tracks: [s73rlTrack], error: null });
+      }
+      return json({ account: { handle: 'musaixpro', displayName: 'musaixpro', avatarUrl: '', clipCount: 0, profileUrl: 'https://suno.com/@musaixpro' }, tracks: [], error: 'No public clips on @musaixpro yet.' });
+    }));
+
+    render(<SunoPlayerProvider><SunoPlayer /></SunoPlayerProvider>);
+    fireEvent.click(screen.getByRole('button', { name: 'Expand Suno player' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: '@s73rl' })).toHaveAttribute('aria-pressed', 'true'));
+    expect(await screen.findByText('No public clips on @musaixpro yet. Opened @s73rl.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Tracklist' }));
+    expect(await screen.findByRole('button', { name: /Night Drive/ })).toBeInTheDocument();
+    expect(localStorage.getItem('musaix.suno.handle')).toBe('s73rl');
+
+    fireEvent.click(screen.getByRole('button', { name: '@musaixpro' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: '@musaixpro' })).toHaveAttribute('aria-pressed', 'true'));
+    expect(await screen.findByText('No public clips on @musaixpro yet.')).toBeInTheDocument();
+    expect(screen.queryByText('No public clips on @musaixpro yet. Opened @s73rl.')).not.toBeInTheDocument();
+  });
 });
 
 function json(payload: unknown) {
