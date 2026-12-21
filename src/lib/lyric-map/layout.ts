@@ -23,7 +23,7 @@ export function layoutGraph(nodes: Pick<LyricNode, 'id' | 'count'>[], edges: Lyr
       vx: 0,
       vy: 0,
       vz: 0,
-      r: Math.min(1.6, 0.38 + Math.sqrt(node.count) * 0.28),
+      r: Math.min(1.35, 0.52 + Math.sqrt(node.count) * 0.28),
     };
   });
   const index = new Map(placed.map((node, i) => [node.id, i]));
@@ -43,7 +43,7 @@ export function layoutGraph(nodes: Pick<LyricNode, 'id' | 'count'>[], edges: Lyr
         const dy = left.y - right.y;
         const dz = left.z - right.z;
         const dist = Math.hypot(dx, dy, dz) || 0.01;
-        const force = 8 / (dist * dist);
+        const force = 16 / (dist * dist);
         const ux = (dx / dist) * force;
         const uy = (dy / dist) * force;
         const uz = (dz / dist) * force;
@@ -62,7 +62,7 @@ export function layoutGraph(nodes: Pick<LyricNode, 'id' | 'count'>[], edges: Lyr
       const dy = right.y - left.y;
       const dz = right.z - left.z;
       const dist = Math.hypot(dx, dy, dz) || 0.01;
-      const force = (dist - 2.4) * 0.05 * Math.min(3, link.w);
+      const force = (dist - 3.1) * 0.045 * Math.min(3, link.w);
       const ux = (dx / dist) * force;
       const uy = (dy / dist) * force;
       const uz = (dz / dist) * force;
@@ -83,5 +83,33 @@ export function layoutGraph(nodes: Pick<LyricNode, 'id' | 'count'>[], edges: Lyr
     }
   }
 
-  return placed.map(({ id, x, y, z, r }) => ({ id, x, y, z, r }));
+  for (let pass = 0; pass < 24; pass += 1) {
+    for (let i = 0; i < placed.length; i += 1) {
+      for (let j = i + 1; j < placed.length; j += 1) {
+        const left = placed[i]!;
+        const right = placed[j]!;
+        const dx = left.x - right.x;
+        const dy = left.y - right.y;
+        const dz = left.z - right.z;
+        const dist = Math.hypot(dx, dy, dz) || 0.01;
+        const minDist = left.r + right.r + 0.55;
+        if (dist >= minDist) continue;
+        const push = (minDist - dist) * 0.5;
+        const ux = (dx / dist) * push;
+        const uy = (dy / dist) * push;
+        const uz = (dz / dist) * push;
+        left.x += ux;
+        left.y += uy;
+        left.z += uz;
+        right.x -= ux;
+        right.y -= uy;
+        right.z -= uz;
+      }
+    }
+  }
+
+  const raw = placed.map(({ id, x, y, z, r }) => ({ id, x, y, z, r }));
+  const extent = Math.max(1, ...raw.map((node) => Math.hypot(node.x, node.y, node.z) + node.r));
+  const scale = 8.4 / extent;
+  return raw.map((node) => ({ id: node.id, x: node.x * scale, y: node.y * scale, z: node.z * scale, r: node.r * scale }));
 }

@@ -10,7 +10,7 @@ function hslToHex(hue: number, sat: number, light: number) {
 
 /** Stable color for a rhyme family. Words with no rhyme partner stay slate. */
 export function familyColor(key: string, grouped: boolean) {
-  if (!grouped) return '#8d8796';
+  if (!grouped) return '#6e6878';
   let hash = 2166136261;
   for (let i = 0; i < key.length; i += 1) hash = Math.imul(hash ^ key.charCodeAt(i), 16777619);
   return hslToHex((hash >>> 0) % 360, 0.72, 0.62);

@@ -4,7 +4,7 @@ import { useEffect, useRef } from 'react';
 import type { LyricEdge } from '@/lib/lyric-map/analyze';
 import type { LaidOutNode } from '@/lib/lyric-map/layout';
 
-type GraphNode = LaidOutNode & { word: string; color: string };
+type GraphNode = LaidOutNode & { word: string; color: string; grouped?: boolean };
 
 export function LyricGraph2D({
   nodes,
@@ -56,18 +56,20 @@ export function LyricGraph2D({
       }
       for (const node of nodes) {
         const p = project(node.x, node.y);
-        const radius = 7 + node.r * 6;
+        const radius = (node.grouped ? 11 : 7) + node.r * 14;
         ctx.beginPath();
         ctx.fillStyle = node.color;
         ctx.shadowColor = node.color;
-        ctx.shadowBlur = node.id === selected ? 18 : 8;
+        ctx.shadowBlur = node.id === selected ? 16 : node.grouped ? 8 : 0;
         ctx.arc(p.x, p.y, radius, 0, Math.PI * 2);
         ctx.fill();
         ctx.shadowBlur = 0;
-        ctx.fillStyle = '#f8fafc';
-        ctx.font = '12px sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText(node.word, p.x, p.y - radius - 4);
+        if (node.grouped || node.id === selected) {
+          ctx.fillStyle = '#f8f4ee';
+          ctx.font = '600 13px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(node.word, p.x, p.y - radius - 5);
+        }
       }
       frame = requestAnimationFrame(draw);
     };

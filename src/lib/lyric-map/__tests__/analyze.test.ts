@@ -98,9 +98,10 @@ describe('lyric map analysis', () => {
     const once = layoutGraph(model.nodes, model.edges);
     const twice = layoutGraph(model.nodes, model.edges);
     expect(once).toEqual(twice);
+    expect(once.every((node) => node.r > 0.08 && node.r < 1.4)).toBe(true);
     expect(once.length).toBe(model.nodes.length);
     expect(familyColor('AE.P', true)).toMatch(/^#[0-9a-f]{6}$/);
-    expect(familyColor('AE.P', false)).toBe('#8d8796');
+    expect(familyColor('AE.P', false)).toBe('#6e6878');
   });
 });
 

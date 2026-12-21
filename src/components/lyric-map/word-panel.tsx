@@ -16,15 +16,15 @@ export function WordPanel({
   const node = nodes.find((item) => item.word === word);
   const familyWords = new Set(nodes.filter((item) => node && item.familyKey === node.familyKey && item.grouped).map((item) => item.word));
   const hits = bars.filter((bar) => bar.tokens.some((token) => token.word === word));
-  const color = familyColor(node?.familyKey ?? word, node?.grouped ?? false);
+  const color = node?.grouped ? familyColor(node.familyKey, true) : '#f4efe8';
 
   return (
-    <aside role="region" aria-label={`Bars for ${word}`} className="flex h-full flex-col border-border bg-card/80 lg:border-l">
+    <aside role="region" aria-label={`Bars for ${word}`} className="flex h-full flex-col bg-[#100e0c] lg:border-l lg:border-white/10">
       <div className="flex items-start justify-between gap-3 border-b border-border px-4 py-3">
         <div>
           <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-primary">Word</p>
           <h2 className="text-2xl font-black tracking-tight" style={{ color }}>{word}</h2>
-          <p className="text-sm text-muted-foreground">{node?.count ?? 0} in the map{node?.grouped ? ` · family ${node.familyKey}` : ' · no rhyme partner'}</p>
+          <p className="text-sm text-muted-foreground">{node?.count ?? 0} in the map{node?.grouped ? '' : ' · no rhyme partner'}</p>
         </div>
         <button type="button" onClick={onClose} className="rounded-md border border-border px-2 py-1 text-xs text-muted-foreground hover:text-foreground">Close</button>
       </div>

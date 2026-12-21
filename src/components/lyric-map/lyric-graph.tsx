@@ -6,7 +6,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import type { LyricEdge } from '@/lib/lyric-map/analyze';
 import type { LaidOutNode } from '@/lib/lyric-map/layout';
 
-type GraphNode = LaidOutNode & { word: string; color: string };
+type GraphNode = LaidOutNode & { word: string; color: string; grouped: boolean };
 
 export function LyricGraph({
   nodes,
@@ -51,8 +51,10 @@ export function LyricGraph({
 
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 200);
-    camera.position.set(0, 2.2, 14);
+    const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 200);
+    const extent = Math.max(2.4, ...nodes.map((node) => Math.hypot(node.x, node.y, node.z) + node.r));
+    const fit = (extent / Math.tan((camera.fov * Math.PI) / 360)) * 1.34;
+    camera.position.set(0, extent * 0.18, fit);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setClearColor(0x000000, 0);
     const canvas = renderer.domElement;
@@ -64,11 +66,14 @@ export function LyricGraph({
     const controls = new OrbitControls(camera, canvas);
     controls.enableDamping = !reduced;
     controls.autoRotate = !reduced;
-    controls.autoRotateSpeed = 0.45;
+    controls.autoRotateSpeed = 0.35;
+    controls.minDistance = extent * 0.7;
+    controls.maxDistance = fit * 1.8;
     controls.target.set(0, 0, 0);
 
     const disposables: { dispose(): void }[] = [];
     const meshById = new Map<string, THREE.Object3D>();
+    const labels: THREE.Sprite[] = [];
     const positions = new Float32Array(Math.max(1, edges.length) * 6);
     let cursor = 0;
     const byId = new Map(nodes.map((node) => [node.id, node]));
@@ -86,7 +91,7 @@ export function LyricGraph({
     if (cursor > 0) {
       const lineGeometry = new THREE.BufferGeometry();
       lineGeometry.setAttribute('position', new THREE.BufferAttribute(positions.subarray(0, cursor), 3));
-      const lineMaterial = new THREE.LineBasicMaterial({ color: 0xffb26f, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending });
+      const lineMaterial = new THREE.LineBasicMaterial({ color: 0xffc48a, transparent: true, opacity: 0.72, blending: THREE.AdditiveBlending });
       const lines = new THREE.LineSegments(lineGeometry, lineMaterial);
       scene.add(lines);
       disposables.push(lineGeometry, lineMaterial);
@@ -98,26 +103,32 @@ export function LyricGraph({
       const color = new THREE.Color(node.color);
       const material = new THREE.MeshBasicMaterial({ color });
       const mesh = new THREE.Mesh(sphere, material);
-      mesh.scale.setScalar(node.r);
+      mesh.scale.setScalar(node.r * (node.grouped ? 1.15 : 0.88));
       mesh.position.set(node.x, node.y, node.z);
       mesh.userData.id = node.id;
       scene.add(mesh);
       meshById.set(node.id, mesh);
       disposables.push(material);
 
-      const glowMaterial = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.28, blending: THREE.AdditiveBlending, depthWrite: false });
+      const glowMaterial = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false });
       const glow = new THREE.Mesh(sphere, glowMaterial);
-      glow.scale.setScalar(node.r * 1.7);
+      glow.scale.setScalar(node.r * (node.grouped ? 1.7 : 1.15));
       glow.position.copy(mesh.position);
       scene.add(glow);
       disposables.push(glowMaterial);
 
-      const texture = labelTexture(node.word, node.color);
+      const texture = labelTexture(node.word);
       const spriteMaterial = new THREE.SpriteMaterial({ map: texture, transparent: true, depthWrite: false });
       const sprite = new THREE.Sprite(spriteMaterial);
-      sprite.position.set(node.x, node.y + node.r + 0.45, node.z);
-      sprite.scale.set(1.8, 0.45, 1);
+      const labelWidth = Math.max(2.1, extent * 0.36);
+      const labelHeight = Math.max(0.52, extent * 0.09);
+      sprite.position.set(node.x, node.y + mesh.scale.x + labelHeight * 0.62, node.z);
+      sprite.scale.set(labelWidth, labelHeight, 1);
+      sprite.userData.word = node.word;
+      sprite.userData.grouped = node.grouped;
+      sprite.visible = node.grouped;
       scene.add(sprite);
+      labels.push(sprite);
       disposables.push(texture, spriteMaterial);
     }
 
@@ -160,13 +171,14 @@ export function LyricGraph({
     const animate = () => {
       frame = requestAnimationFrame(animate);
       const focus = selectedRef.current;
+      for (const label of labels) label.visible = Boolean(label.userData.grouped) || label.userData.word === focus;
       if (focus && focus !== lastFocus) {
         lastFocus = focus;
         const mesh = meshById.get(focus);
         if (mesh) {
           const lookTo = mesh.position.clone();
-          const distance = 6 + mesh.scale.x * 2;
-          const to = lookTo.clone().add(new THREE.Vector3(0, mesh.scale.y * 0.35, distance));
+          const distance = Math.max(9.5, mesh.scale.x * 11);
+          const to = lookTo.clone().add(new THREE.Vector3(0, mesh.scale.y * 0.2, distance));
           fly = { from: camera.position.clone(), to, lookFrom: controls.target.clone(), lookTo, t: reduced ? 1 : 0 };
           controls.autoRotate = false;
         }
@@ -199,18 +211,21 @@ export function LyricGraph({
   return <div ref={hostRef} className="h-full w-full" />;
 }
 
-function labelTexture(word: string, color: string) {
+function labelTexture(word: string) {
   const canvas = document.createElement('canvas');
-  canvas.width = 256;
-  canvas.height = 64;
+  canvas.width = 512;
+  canvas.height = 128;
   const ctx = canvas.getContext('2d');
   if (!ctx) return new THREE.CanvasTexture(canvas);
-  ctx.clearRect(0, 0, 256, 64);
-  ctx.fillStyle = color;
-  ctx.font = '600 28px sans-serif';
+  ctx.clearRect(0, 0, 512, 128);
+  ctx.font = '700 52px sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(word.slice(0, 18), 128, 32);
+  ctx.lineWidth = 10;
+  ctx.strokeStyle = 'rgba(7, 7, 10, 0.92)';
+  ctx.strokeText(word.slice(0, 18), 256, 64);
+  ctx.fillStyle = '#f8f4ee';
+  ctx.fillText(word.slice(0, 18), 256, 64);
   const texture = new THREE.CanvasTexture(canvas);
   texture.needsUpdate = true;
   return texture;
