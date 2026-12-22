@@ -3,7 +3,9 @@
 #   powershell -ExecutionPolicy Bypass -File .\setup-windows.ps1
 # Safe to run again: it reuses the existing .venv and .env, and only asks for missing settings.
 
-param([switch]$NoStart, [switch]$NoAutoStart)
+# -InstallOnly installs everything but asks for no settings and starts nothing, so it can run
+# unattended; afterwards run start-worker.ps1, which asks for the Supabase key once.
+param([switch]$NoStart, [switch]$NoAutoStart, [switch]$InstallOnly)
 
 # Native tools (pip, python) write notices to stderr; Windows PowerShell 5.1 would treat those as
 # errors under "Stop", so each step checks its exit code instead.
@@ -95,6 +97,12 @@ if (-not (Get-Command ffmpeg -ErrorAction SilentlyContinue)) {
   if (-not (Get-Command ffmpeg -ErrorAction SilentlyContinue)) {
     Write-Host "ffmpeg isn't on PATH yet, so MP3/M4A files won't load (WAV and FLAC are fine). A new window usually fixes it." -ForegroundColor Yellow
   }
+}
+
+if ($InstallOnly) {
+  Write-Host ""
+  Write-Host "Installed. To finish, run start-worker.ps1 in this folder; it asks for your Supabase key once." -ForegroundColor Green
+  exit 0
 }
 
 # 7. Settings (.env): the guided setup asks only for what is missing.

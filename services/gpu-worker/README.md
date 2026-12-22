@@ -46,6 +46,9 @@ delete `Musaix GPU worker` from `shell:startup`), and starts the worker. Running
 the code and keeps your settings. To change the settings later:
 `powershell -ExecutionPolicy Bypass -File .\configure.ps1 -Reset`.
 
+To install everything without the settings prompts (for example from a remote session), add
+`-InstallOnly`; then run `start-worker.ps1`, which asks for the key once and starts the worker.
+
 Already have the repo checked out? From this folder:
 `powershell -ExecutionPolicy Bypass -File .\setup-windows.ps1`
 
