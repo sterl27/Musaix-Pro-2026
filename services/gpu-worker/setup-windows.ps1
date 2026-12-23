@@ -49,6 +49,12 @@ function Find-Python {
     $exe = Join-Path $env:LOCALAPPDATA "Programs\Python\$dir\python.exe"
     if (Test-Path $exe) { return @($exe) }
   }
+  # Pythons installed by uv (Astral) are fine too.
+  foreach ($v in @("3.12", "3.11")) {
+    $uv = Get-ChildItem (Join-Path $env:LOCALAPPDATA "uv\python") -Directory -Filter "cpython-$v.*-windows-x86_64*" -ErrorAction SilentlyContinue |
+      Sort-Object Name -Descending | Select-Object -First 1
+    if ($uv -and (Test-Path (Join-Path $uv.FullName "python.exe"))) { return @((Join-Path $uv.FullName "python.exe")) }
+  }
   return $null
 }
 
