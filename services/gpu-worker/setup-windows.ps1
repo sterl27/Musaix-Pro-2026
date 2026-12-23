@@ -59,12 +59,13 @@ function Find-Python {
 }
 
 # 1. Python 3.12 (installed for you with winget if missing)
-$py = Find-Python
-if (-not $py) {
+# @() keeps a one-item result an array (PowerShell unrolls arrays returned from functions).
+$py = @(Find-Python)
+if ($py.Count -eq 0) {
   [void](Install-WithWinget "Python.Python.3.12" "Python 3.12")
-  $py = Find-Python
+  $py = @(Find-Python)
 }
-if (-not $py) {
+if ($py.Count -eq 0) {
   Write-Host "Python 3.12 still isn't available. Open a new PowerShell window and run this again." -ForegroundColor Yellow
   exit 1
 }
