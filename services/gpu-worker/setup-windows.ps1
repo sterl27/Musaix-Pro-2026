@@ -78,11 +78,13 @@ $venvPy = Join-Path $PSScriptRoot ".venv\Scripts\python.exe"
 & $venvPy -m pip install --quiet --upgrade pip wheel
 
 # 3. PyTorch with CUDA (cu128 wheels run on RTX 40-series with a current NVIDIA driver)
+# torchvision comes from the same index: a dependency of audio-separator needs it, and the PyPI build
+# would replace the CUDA torch with a CPU-only one.
 $hasCuda = $false
 try { $hasCuda = (& $venvPy -c "import torch; print(torch.cuda.is_available())" 2>$null) -eq "True" } catch {}
 if (-not $hasCuda) {
   Write-Host "Installing PyTorch with CUDA (about 3 GB, one time)..."
-  & $venvPy -m pip install torch torchaudio --index-url https://download.pytorch.org/whl/cu128
+  & $venvPy -m pip install torch torchaudio torchvision --index-url https://download.pytorch.org/whl/cu128
   if ($LASTEXITCODE -ne 0) { Write-Host "PyTorch install failed." -ForegroundColor Red; exit 1 }
 }
 

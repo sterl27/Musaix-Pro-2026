@@ -1,5 +1,5 @@
 # Install torch with CUDA FIRST (setup-windows.ps1 does this):
-#   pip install torch torchaudio --index-url https://download.pytorch.org/whl/cu128
+#   pip install torch torchaudio torchvision --index-url https://download.pytorch.org/whl/cu128
 numpy>=1.26
 scipy>=1.12
 soundfile>=0.12
