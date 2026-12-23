@@ -258,10 +258,8 @@ def sections(y: np.ndarray, sr: int, max_sections: int = 10) -> list[dict]:
     mfcc = librosa.feature.mfcc(y=y, sr=sr, n_mfcc=13, hop_length=hop)
     chroma = librosa.feature.chroma_cqt(y=y, sr=sr, hop_length=hop)
     feat = np.vstack([librosa.util.normalize(mfcc, axis=1), chroma])
-    # Smooth to ~2 s so boundaries follow sections, not single hits.
-    feat = librosa.decompose.nn_filter(feat, aggregate=np.median, metric="cosine", width=9)
     k = int(max(2, min(max_sections, round(dur / 20))))
-    bounds = librosa.segment.agglomerative(feat, k)
+    bounds = _segment_boundaries(feat, k)
     times = list(librosa.frames_to_time(bounds, sr=sr, hop_length=hop)) + [dur]
     rms = librosa.feature.rms(y=y, hop_length=hop)[0]
     rms_t = librosa.frames_to_time(np.arange(len(rms)), sr=sr, hop_length=hop)
@@ -283,6 +281,36 @@ def sections(y: np.ndarray, sr: int, max_sections: int = 10) -> list[dict]:
         s["index"] = i
         s["energy"] = round(s.pop("rms") / peak, 3)
     return out
+
+
+def _segment_boundaries(feat: np.ndarray, k: int, step: int = 4) -> np.ndarray:
+    """Start frames of k contiguous sections, by bottom-up (Ward) merging of neighbouring frames.
+
+    Pure numpy, the same idea as librosa.segment.agglomerative, which needs scikit-learn:
+    some Windows PCs block scikit-learn's compiled files under Smart App Control.
+    """
+    from scipy.ndimage import median_filter
+
+    # Smooth over ~2 s so boundaries follow sections, not single hits, then thin the frames.
+    smooth = median_filter(feat, size=(1, 9), mode="nearest")
+    x = smooth[:, ::step].T.astype(np.float64)
+    n = len(x)
+    if n <= k:
+        return np.arange(n) * step
+    means = x.copy()
+    counts = np.ones(n)
+    starts = np.arange(n)
+    while len(means) > k:
+        d = means[1:] - means[:-1]
+        cost = (counts[1:] * counts[:-1] / (counts[1:] + counts[:-1])) * np.einsum("ij,ij->i", d, d)
+        i = int(np.argmin(cost))
+        total = counts[i] + counts[i + 1]
+        means[i] = (means[i] * counts[i] + means[i + 1] * counts[i + 1]) / total
+        counts[i] = total
+        means = np.delete(means, i + 1, axis=0)
+        counts = np.delete(counts, i + 1)
+        starts = np.delete(starts, i + 1)
+    return starts * step
 
 
 def vocal_activity(vocals: np.ndarray, mix: np.ndarray, sr: int) -> float:
