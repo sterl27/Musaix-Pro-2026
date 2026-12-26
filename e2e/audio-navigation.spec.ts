@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 function wav(seconds=8){const rate=16000;const data=Buffer.alloc(44+rate*seconds*2);data.write('RIFF');data.writeUInt32LE(data.length-8,4);data.write('WAVEfmt ',8);data.writeUInt32LE(16,16);data.writeUInt16LE(1,20);data.writeUInt16LE(1,22);data.writeUInt32LE(rate,24);data.writeUInt32LE(rate*2,28);data.writeUInt16LE(2,32);data.writeUInt16LE(16,34);data.write('data',36);data.writeUInt32LE(data.length-44,40);for(let i=0;i<rate*seconds;i++)data.writeInt16LE(Math.round(Math.sin(i*2*Math.PI*220/rate)*2500),44+i*2);return data;}
 test('one real player survives Studio and Canvas navigation',async({page})=>{
  const errors:string[]=[];page.on('pageerror',error=>errors.push(error.message));
- await page.goto('/audio');await expect(page).toHaveTitle('Musaix Pro');await expect(page.getByRole('heading',{name:'Everything starts with a song.'})).toBeVisible();
+ await page.goto('/audio');await expect(page).toHaveTitle('Audio · Musaix Pro');await expect(page.getByRole('heading',{name:'Everything starts with a song.'})).toBeVisible();
  await page.getByLabel('Choose audio file').setInputFiles({name:'Transport fixture.wav',mimeType:'audio/wav',buffer:wav(30)});
  await expect(page.getByRole('button',{name:'Pause',exact:true})).toBeVisible();
  await page.evaluate(()=>{const a=document.querySelector('audio')!;(window as unknown as {testAudio:HTMLAudioElement}).testAudio=a;});

@@ -121,11 +121,15 @@ describe('canvas persistence under owner-only RLS', () => {
     }
   });
 
-  it('reports session state, and unconfigured when the client cannot be created', () => {
+  it('reports session state, and unconfigured when the client cannot be created', async () => {
     const seen: unknown[] = [];
-    watchCanvasSession((session) => seen.push(session))();
+    const stopSignedIn = watchCanvasSession((session) => seen.push(session));
+    await vi.waitFor(() => expect(seen).toHaveLength(1));
+    stopSignedIn();
     state.configured = false;
-    watchCanvasSession((session) => seen.push(session))();
+    const stopUnconfigured = watchCanvasSession((session) => seen.push(session));
+    await vi.waitFor(() => expect(seen).toHaveLength(2));
+    stopUnconfigured();
     expect(seen).toEqual([
       { status: 'signed-in', userId: 'owner' },
       { status: 'unconfigured', userId: null }

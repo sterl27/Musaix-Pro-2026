@@ -8,7 +8,7 @@ type ReferenceQueueProps = {
 
 export function ReferenceQueue({ references, selectedId, onSelect }: ReferenceQueueProps) {
   return (
-    <aside className="rounded-2xl border border-zinc-800 bg-zinc-950/80 p-4 shadow-2xl">
+    <aside aria-label="Reference queue" className="rounded-2xl border border-zinc-800 bg-zinc-950/80 p-4 shadow-2xl">
       <div className="mb-4">
         <p className="text-xs uppercase tracking-[0.3em] text-zinc-500">Reference Queue</p>
         <h2 className="mt-2 text-xl font-semibold">Captured inputs</h2>

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type DragEvent } from 'react';
 import { ArrowUpRight, Upload, Play, Plus, Headphones, LogOut, CloudUpload } from 'lucide-react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { authErrorMessage } from '@/lib/auth/errors';
-import { createClient } from '@/lib/supabase/client';
+import { loadBrowserClient } from '@/lib/supabase/lazy-client';
 import { TrackRepository, validateAudioFile } from '@/lib/audio/track-repository';
 import type { MusaixTrack } from '@/types/musaix-supabase';
 import { useAudio } from './audio-provider';
@@ -29,8 +29,9 @@ export function AudioWorkspace() {
   useEffect(()=>{
     mounted.current=true;
     let off:(()=>void)|undefined;
-    try {
-      const client=createClient(); clientRef.current=client;
+    loadBrowserClient().then(client=>{
+      if(!mounted.current)return;
+      clientRef.current=client;
       const {data}=client.auth.onAuthStateChange((_event,session)=>{
         const epoch=++accountEpoch.current;
         setUser(session?.user.email??(session?.user?'Signed in':null));setTracks([]);
@@ -39,7 +40,7 @@ export function AudioWorkspace() {
         if(session?.user) void Promise.resolve().then(()=>new TrackRepository(client).listTracks()).then(rows=>{if(mounted.current&&epoch===accountEpoch.current)setTracks(rows);}).catch(e=>{if(mounted.current&&epoch===accountEpoch.current)setError(e.message);});
       });
       off=()=>data.subscription.unsubscribe();
-    } catch { /* Local audio remains available when cloud configuration is absent. */ }
+    }).catch(()=>{ /* Local audio remains available when cloud configuration is absent. */ });
     // The counters deliberately invalidate in-flight work; these are not DOM refs.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     return ()=>{mounted.current=false;++accountEpoch.current;++selection.current;off?.();};

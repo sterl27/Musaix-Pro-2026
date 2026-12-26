@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import {
   Bell,
@@ -18,6 +19,11 @@ import {
   Wifi,
 } from 'lucide-react';
 import { TwoTrackStudio } from '@/components/two-track/two-track-studio';
+
+export const metadata: Metadata = {
+  title: 'Studio',
+  description: 'The Audioweaver cockpit and a two-track recorder. Play, record, and export in the browser.'
+};
 
 const patches = [
   ['Moody Noir', 'Granular black tape texture', '✦✦✦✦☆'],
@@ -148,7 +154,7 @@ export default function StudioPage() {
                 <VuMeter label="L" />
                 <VuMeter label="R" />
               </div>
-              <h3 className="mt-5 text-center text-sm font-black uppercase text-[#cdb8a1]">Performance Controls</h3>
+              <h2 className="mt-5 text-center text-sm font-black uppercase text-[#cdb8a1]">Performance Controls</h2>
 
               <div className="mt-8 grid grid-cols-[96px_1fr] gap-10">
                 <div className="flex flex-col gap-4">
@@ -186,7 +192,7 @@ export default function StudioPage() {
             <ParticleCore />
 
             <section className="rounded-md border border-[#514334] bg-[#171514]/92 p-6">
-              <h3 className="text-sm font-black uppercase tracking-wide text-[#cdb8a1]">Patch Browser</h3>
+              <h2 className="text-sm font-black uppercase tracking-wide text-[#cdb8a1]">Patch Browser</h2>
               <div className="mt-4 flex items-center gap-3 rounded-md border border-[#2d2927] bg-black/70 px-4 py-3 text-[#706861]">
                 <Search className="h-5 w-5" />
                 <span>Search...</span>

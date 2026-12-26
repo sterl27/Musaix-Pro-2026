@@ -28,9 +28,9 @@ export function GatewayFooter() {
 export function GatewayFrame({ children }: { children: React.ReactNode }) {
   return (
     <div className="gateway">
-      <div className="gw-main">
+      <main className="gw-main">
         {children}
-      </div>
+      </main>
       <GatewayFooter />
     </div>
   );

@@ -26,7 +26,7 @@ type Actions = {
 
 export function VisualizerStage() {
   const library = useAudio();
-  const rootRef = useRef<HTMLDivElement>(null);
+  const rootRef = useRef<HTMLElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const engineRef = useRef<VisualizerEngine | null>(null);
@@ -299,7 +299,7 @@ export function VisualizerStage() {
     };
   });
 
-  function onDrop(event: DragEvent<HTMLDivElement>) {
+  function onDrop(event: DragEvent<HTMLElement>) {
     event.preventDefault();
     dragDepth.current = 0;
     setDragOver(false);
@@ -312,7 +312,7 @@ export function VisualizerStage() {
   }
 
   return (
-    <div
+    <main
       ref={rootRef}
       className={cn(
         'fixed inset-x-0 bottom-0 top-14 z-[60] overflow-hidden bg-[#07070a] text-foreground',
@@ -390,6 +390,6 @@ export function VisualizerStage() {
         }
       />
       <p className="sr-only">{THEMES[theme].label} theme</p>
-    </div>
+    </main>
   );
 }

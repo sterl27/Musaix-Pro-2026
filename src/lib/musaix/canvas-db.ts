@@ -1,5 +1,4 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { createClient } from '@/lib/supabase/client';
 import type { Project, PromptSet, ReferenceCard, SourceType } from './types';
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -33,8 +32,10 @@ export function describeCanvasError(error: unknown) {
   return `Supabase returned an error: ${message}. Nothing was saved.`;
 }
 
-function canvasClient() {
+/** supabase-js loads with the first Canvas call, not with the page. */
+async function canvasClient() {
   try {
+    const { createClient } = await import('@/lib/supabase/client');
     return createClient();
   } catch (error) {
     throw new CanvasError('config', error instanceof Error ? error.message : 'Supabase is not configured.');
@@ -47,7 +48,7 @@ async function currentUserId(client: SupabaseClient) {
 }
 
 async function ownerClient() {
-  const client = canvasClient();
+  const client = await canvasClient();
   if (!(await currentUserId(client))) throw new CanvasError('signed-out', 'Sign in to save canvas work.');
   return client;
 }
@@ -57,17 +58,23 @@ function dbError(error: { code?: string; message?: string }) {
 }
 
 export function watchCanvasSession(onChange: (session: CanvasSession) => void) {
-  let client: SupabaseClient;
-  try {
-    client = canvasClient();
-  } catch {
-    onChange({ status: 'unconfigured', userId: null });
-    return () => {};
-  }
-  const { data } = client.auth.onAuthStateChange((_event, session) => {
-    onChange(session?.user ? { status: 'signed-in', userId: session.user.id } : { status: 'signed-out', userId: null });
-  });
-  return () => data.subscription.unsubscribe();
+  let live = true;
+  let unsubscribe: (() => void) | undefined;
+  canvasClient()
+    .then((client) => {
+      if (!live) return;
+      const { data } = client.auth.onAuthStateChange((_event, session) => {
+        if (live) onChange(session?.user ? { status: 'signed-in', userId: session.user.id } : { status: 'signed-out', userId: null });
+      });
+      unsubscribe = () => data.subscription.unsubscribe();
+    })
+    .catch(() => {
+      if (live) onChange({ status: 'unconfigured', userId: null });
+    });
+  return () => {
+    live = false;
+    unsubscribe?.();
+  };
 }
 
 type ReferenceRow = {
@@ -143,7 +150,7 @@ export function mapPrompt(row: PromptRow): PromptSet {
 }
 
 export async function listReferences() {
-  const supabase = canvasClient();
+  const supabase = await canvasClient();
   if (!(await currentUserId(supabase))) return [];
   const { data, error } = await supabase
     .from('references')
@@ -156,7 +163,7 @@ export async function listReferences() {
 }
 
 export async function loadLatestProject() {
-  const supabase = canvasClient();
+  const supabase = await canvasClient();
   if (!(await currentUserId(supabase))) return null;
   const { data, error } = await supabase
     .from('projects')

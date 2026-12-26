@@ -102,7 +102,7 @@ export default function ArchitecturePage() {
           </div>
 
           <div className="graph-scroll" tabIndex={0} aria-label="Scrollable execution pipeline">
-            <svg viewBox="0 0 1150 150" className="pipeline-graph" role="img" aria-label="Hermes execution nodes from intent through memory">
+            <svg viewBox="0 0 1150 150" className="pipeline-graph" role="group" aria-label="Hermes execution nodes from intent through memory">
               {edges.map(({ from, to }) => (
                 <line key={`${from.id}-${to.id}`} x1={from.x + 54} y1={from.y + 22} x2={to.x} y2={to.y + 22} className={`edge edge-${from.status}`} />
               ))}
@@ -202,7 +202,7 @@ export default function ArchitecturePage() {
             {health.map((service) => (
               <div className="health-row" key={service.name}>
                 <div><strong>{service.name}</strong><small>{service.state}</small></div>
-                <div className="health-track" aria-label={`${service.name} ${service.value}% healthy`}><span style={{ width: `${service.value}%` }} /></div>
+                <div className="health-track" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={service.value} aria-label={`${service.name} health`}><span style={{ width: `${service.value}%` }} /></div>
                 <b>{service.value}%</b>
               </div>
             ))}

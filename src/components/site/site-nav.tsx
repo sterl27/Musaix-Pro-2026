@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { signOut } from '@/lib/auth/actions';
 import { APP_HOME_PATH, isLandingRoute } from '@/lib/auth/paths';
-import { createClient } from '@/lib/supabase/client';
+import { loadBrowserClient } from '@/lib/supabase/lazy-client';
 import { cn } from '@/lib/utils';
 
 /** The one navigation every page shares. Keep it in sync with the rooms on the home page. */
@@ -33,22 +33,30 @@ function useAccount(pathname: string): Account {
   const [account, setAccount] = useState<Account>('unknown');
   useEffect(() => {
     if (!ACCOUNTS_CONFIGURED) return;
-    const client = createClient();
     let live = true;
-    client.auth
-      .getSession()
-      .then(({ data }) => {
-        if (live) setAccount(data.session && !data.session.user.is_anonymous ? 'signed-in' : 'signed-out');
+    let unsubscribe: (() => void) | undefined;
+    loadBrowserClient()
+      .then(client => {
+        if (!live) return;
+        client.auth
+          .getSession()
+          .then(({ data }) => {
+            if (live) setAccount(data.session && !data.session.user.is_anonymous ? 'signed-in' : 'signed-out');
+          })
+          .catch(() => {
+            if (live) setAccount('signed-out');
+          });
+        const { data } = client.auth.onAuthStateChange((_event, session) => {
+          if (live) setAccount(session && !session.user.is_anonymous ? 'signed-in' : 'signed-out');
+        });
+        unsubscribe = () => data.subscription.unsubscribe();
       })
       .catch(() => {
         if (live) setAccount('signed-out');
       });
-    const { data } = client.auth.onAuthStateChange((_event, session) => {
-      if (live) setAccount(session && !session.user.is_anonymous ? 'signed-in' : 'signed-out');
-    });
     return () => {
       live = false;
-      data.subscription.unsubscribe();
+      unsubscribe?.();
     };
     // Re-read on every route change: sign-in and sign-out run on the server.
   }, [pathname]);
