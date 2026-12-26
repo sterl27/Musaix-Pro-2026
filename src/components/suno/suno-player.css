@@ -39,5 +39,7 @@
 .suno-player :focus-visible{outline:2px solid #f3c7a1;outline-offset:3px}
 .suno-pip-root{margin:0;background:#0d0c11;color:#f6f1ea;min-height:100%}
 .suno-pip-root .suno-player{position:static;width:100%;right:auto;bottom:auto;filter:none}
-@media(max-width:700px){.suno-player,.suno-player[data-docked="true"]{top:68px;right:12px;left:auto;bottom:auto;width:auto}.suno-player[data-compact="false"]{width:min(280px,calc(100vw - 24px))}.suno-card{max-height:calc(100vh - 220px);overflow:auto}.suno-pill .suno-meta{display:none}}
+@media(max-width:700px){.suno-player,.suno-player[data-docked="true"]{top:auto;right:12px;left:auto;bottom:calc(186px + env(safe-area-inset-bottom));width:auto}.suno-player[data-compact="false"]{width:min(280px,calc(100vw - 24px))}.suno-card{max-height:calc(100dvh - 260px - env(safe-area-inset-bottom));overflow:auto}.suno-pill .suno-meta{display:none}}
 @media(prefers-reduced-motion:reduce){.suno-player *{transition:none}}
+/* Short phones: sit under the nav and stop above the audio dock (about 160px plus the safe area). */
+@media(max-width:700px) and (max-height:560px){.suno-player,.suno-player[data-docked="true"]{top:68px;bottom:auto}.suno-card{max-height:max(120px,calc(100dvh - 240px - env(safe-area-inset-bottom)))}}

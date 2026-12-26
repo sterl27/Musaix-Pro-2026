@@ -121,14 +121,44 @@ describe('canvas persistence under owner-only RLS', () => {
     }
   });
 
-  it('reports session state, and unconfigured when the client cannot be created', () => {
+  it('reports session state, and unconfigured when the client cannot be created', async () => {
     const seen: unknown[] = [];
-    watchCanvasSession((session) => seen.push(session))();
+    const stopSignedIn = watchCanvasSession((session) => seen.push(session));
+    await vi.waitFor(() => expect(seen).toHaveLength(1));
+    stopSignedIn();
     state.configured = false;
-    watchCanvasSession((session) => seen.push(session))();
+    const stopUnconfigured = watchCanvasSession((session) => seen.push(session));
+    await vi.waitFor(() => expect(seen).toHaveLength(2));
+    stopUnconfigured();
     expect(seen).toEqual([
       { status: 'signed-in', userId: 'owner' },
       { status: 'unconfigured', userId: null }
     ]);
+  });
+});
+
+describe('canvas client loading', () => {
+  it('reports a failed download as unavailable, not as missing configuration, and retries on recovery', async () => {
+    vi.resetModules();
+    let retry: (() => void) | undefined;
+    const cancel = vi.fn();
+    vi.doMock('@/lib/supabase/lazy-client', () => ({
+      loadClientModule: async () => { throw new Error('The sign-in code could not be loaded.'); },
+      retryWhenClientRecovers: (run: () => void) => { retry = run; return cancel; }
+    }));
+    const db = await import('@/lib/musaix/canvas-db');
+    const error = await db.listReferences().catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(db.CanvasError);
+    expect((error as InstanceType<typeof db.CanvasError>).kind).toBe('unavailable');
+    expect(db.describeCanvasError(error)).not.toMatch(/Supabase returned an error|not configured/);
+    const seen: unknown[] = [];
+    const stop = db.watchCanvasSession((session) => seen.push(session));
+    await vi.waitFor(() => expect(seen).toEqual([{ status: 'unavailable', userId: null }]));
+    expect(retry).toBeTypeOf('function');
+    retry!();
+    await vi.waitFor(() => expect(seen).toHaveLength(2));
+    stop();
+    expect(cancel).toHaveBeenCalled();
+    vi.doUnmock('@/lib/supabase/lazy-client');
   });
 });

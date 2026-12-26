@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { createClient } from '@/lib/supabase/client';
+import { loadClientModule, retryWhenClientRecovers } from '@/lib/supabase/lazy-client';
 import type { Project, PromptSet, ReferenceCard, SourceType } from './types';
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -11,7 +11,7 @@ export function isUuid(value?: string | null) {
 // projects, references, prompts and exports are owner-only (auth.uid() = user_id) and user_id
 // defaults to auth.uid(). Inserts must omit user_id: an explicit null overrides the default and
 // fails the owner check for every caller.
-export type CanvasErrorKind = 'config' | 'signed-out' | 'denied' | 'failed';
+export type CanvasErrorKind = 'config' | 'unavailable' | 'signed-out' | 'denied' | 'failed';
 
 export class CanvasError extends Error {
   constructor(public readonly kind: CanvasErrorKind, message: string) {
@@ -20,20 +20,29 @@ export class CanvasError extends Error {
   }
 }
 
-export type CanvasSession = { status: 'signed-in' | 'signed-out' | 'unconfigured'; userId: string | null };
+/** `unavailable`: the sign-in code could not be downloaded yet; it is retried, and is not the same as signed out. */
+export type CanvasSession = { status: 'signed-in' | 'signed-out' | 'unconfigured' | 'unavailable'; userId: string | null };
 
 const RLS_VIOLATION = '42501';
 
 export function describeCanvasError(error: unknown) {
   const kind = error instanceof CanvasError ? error.kind : 'failed';
   if (kind === 'config') return 'Supabase is not configured for this deployment, so nothing can be saved. Your work stays in this tab only.';
+  if (kind === 'unavailable') return 'Couldn\'t reach Musaix Pro\'s sign-in service, so nothing can be loaded or saved right now. Check the connection; your work stays in this tab, and saving comes back once it reconnects.';
   if (kind === 'signed-out') return 'Sign in to save canvas work. Nothing was saved; your work stays in this tab only.';
   if (kind === 'denied') return 'Supabase refused the save for this account. Nothing was saved.';
   const message = error instanceof Error && error.message ? error.message : 'Unknown error';
   return `Supabase returned an error: ${message}. Nothing was saved.`;
 }
 
-function canvasClient() {
+/** supabase-js loads with the first Canvas call, not with the page. A dropped download is retried and is not mistaken for missing configuration. */
+async function canvasClient() {
+  let createClient: (typeof import('@/lib/supabase/client'))['createClient'];
+  try {
+    ({ createClient } = await loadClientModule());
+  } catch (error) {
+    throw new CanvasError('unavailable', error instanceof Error ? error.message : 'The sign-in code could not be loaded.');
+  }
   try {
     return createClient();
   } catch (error) {
@@ -47,7 +56,7 @@ async function currentUserId(client: SupabaseClient) {
 }
 
 async function ownerClient() {
-  const client = canvasClient();
+  const client = await canvasClient();
   if (!(await currentUserId(client))) throw new CanvasError('signed-out', 'Sign in to save canvas work.');
   return client;
 }
@@ -57,17 +66,35 @@ function dbError(error: { code?: string; message?: string }) {
 }
 
 export function watchCanvasSession(onChange: (session: CanvasSession) => void) {
-  let client: SupabaseClient;
-  try {
-    client = canvasClient();
-  } catch {
-    onChange({ status: 'unconfigured', userId: null });
-    return () => {};
-  }
-  const { data } = client.auth.onAuthStateChange((_event, session) => {
-    onChange(session?.user ? { status: 'signed-in', userId: session.user.id } : { status: 'signed-out', userId: null });
-  });
-  return () => data.subscription.unsubscribe();
+  let live = true;
+  let unsubscribe: (() => void) | undefined;
+  let cancelRetry: (() => void) | undefined;
+  const start = () => {
+    canvasClient()
+      .then((client) => {
+        if (!live) return;
+        const { data } = client.auth.onAuthStateChange((_event, session) => {
+          if (live) onChange(session?.user ? { status: 'signed-in', userId: session.user.id } : { status: 'signed-out', userId: null });
+        });
+        unsubscribe = () => data.subscription.unsubscribe();
+      })
+      .catch((error) => {
+        if (!live) return;
+        if (error instanceof CanvasError && error.kind === 'config') {
+          onChange({ status: 'unconfigured', userId: null });
+          return;
+        }
+        // The code failed to download: say so, and try again once it can load.
+        onChange({ status: 'unavailable', userId: null });
+        cancelRetry = retryWhenClientRecovers(start);
+      });
+  };
+  start();
+  return () => {
+    live = false;
+    cancelRetry?.();
+    unsubscribe?.();
+  };
 }
 
 type ReferenceRow = {
@@ -143,7 +170,7 @@ export function mapPrompt(row: PromptRow): PromptSet {
 }
 
 export async function listReferences() {
-  const supabase = canvasClient();
+  const supabase = await canvasClient();
   if (!(await currentUserId(supabase))) return [];
   const { data, error } = await supabase
     .from('references')
@@ -156,7 +183,7 @@ export async function listReferences() {
 }
 
 export async function loadLatestProject() {
-  const supabase = canvasClient();
+  const supabase = await canvasClient();
   if (!(await currentUserId(supabase))) return null;
   const { data, error } = await supabase
     .from('projects')

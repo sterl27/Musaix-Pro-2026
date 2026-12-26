@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { CloudUpload, Download, FileAudio, Mic, Music2, Play, RefreshCw, Square, Upload } from 'lucide-react';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { createClient } from '@/lib/supabase/client';
+import { ClientLoadError, whenBrowserClient } from '@/lib/supabase/lazy-client';
 import { cn } from '@/lib/utils';
 import { useAudio } from '@/components/audio/audio-provider';
 import { AudioEngine, type BeatMode, type RecState, type Take } from '@/lib/two-track/engine';
@@ -92,6 +92,7 @@ export function TwoTrackStudio() {
   const [cloud, setCloud] = useState<CloudState>(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ? 'signed-out' : 'unconfigured');
   const [items, setItems] = useState<TwoTrackItem[]>([]);
   const [cloudMsg, setCloudMsg] = useState('');
+  const [cloudLoadError, setCloudLoadError] = useState('');
   const [cloudBusy, setCloudBusy] = useState(false);
   const [takeName, setTakeName] = useState('');
   const [beatName, setBeatName] = useState('');
@@ -122,9 +123,10 @@ export function TwoTrackStudio() {
 
   useEffect(() => {
     mounted.current = true;
-    let off: (() => void) | undefined;
-    try {
-      const client = createClient(); clientRef.current = client;
+    // whenBrowserClient never attaches after cleanup, and re-attaches if a dropped download recovers.
+    const stop = whenBrowserClient(client => {
+      clientRef.current = client;
+      setCloudLoadError('');
       const { data } = client.auth.onAuthStateChange((_event, session) => {
         const epoch = ++accountEpoch.current;
         setItems([]); setCloud(session?.user ? 'signed-in' : 'signed-out');
@@ -133,11 +135,14 @@ export function TwoTrackStudio() {
           .then(rows => { if (mounted.current && epoch === accountEpoch.current) setItems(rows); })
           .catch(e => { if (mounted.current && epoch === accountEpoch.current) setCloudMsg(e instanceof Error ? e.message : 'Library failed to load.'); });
       });
-      off = () => data.subscription.unsubscribe();
-    } catch { /* Cloud stays off when NEXT_PUBLIC_SUPABASE_* is not configured; local recording still works. */ }
+      return () => data.subscription.unsubscribe();
+    }, error => {
+      // Cloud stays off when NEXT_PUBLIC_SUPABASE_* is not configured; local recording still works.
+      if (error instanceof ClientLoadError) setCloudLoadError(error.message);
+    });
     // The epoch counter deliberately invalidates in-flight work; it is not a DOM ref.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    return () => { mounted.current = false; ++accountEpoch.current; off?.(); };
+    return () => { mounted.current = false; ++accountEpoch.current; stop(); };
   }, []);
 
   // push settings into the engine
@@ -477,12 +482,12 @@ export function TwoTrackStudio() {
             </div>
 
             {beatMode === 'seq' ? (
-              <div className="mt-4 overflow-x-auto" role="grid" aria-label="Step sequencer">
+              <div className="mt-4 overflow-x-auto" role="group" aria-label="Step sequencer">
                 <div className="grid min-w-[640px] grid-cols-[64px_repeat(16,minmax(0,1fr))] gap-1">
                   <span />
                   {Array.from({ length: STEPS }, (_, i) => <span key={i} className={cn('mx-auto h-1.5 w-1.5 rounded-full', pos.step === i && pos.bar >= 0 ? 'bg-[#74ff67] shadow-[0_0_8px_#74ff67]' : 'bg-[#3c332b]')} />)}
                   {DRUMS.map(d => (
-                    <div key={d.id} role="row" className="contents">
+                    <div key={d.id} role="group" aria-label={`${d.name} steps`} className="contents">
                       <span className="self-center text-[10px] font-black uppercase tracking-widest text-[#cdb8a1]">{d.name}</span>
                       {pattern[d.id].map((on, i) => (
                         <button type="button" key={i} data-testid={`cell-${d.id}-${i}`} aria-label={`${d.name} step ${i + 1}`} aria-pressed={on} onClick={() => toggleCell(d.id, i)}
@@ -586,6 +591,7 @@ export function TwoTrackStudio() {
               {cloud === 'signed-in' && <button type="button" className={btn} onClick={() => void refresh()} disabled={cloudBusy} aria-label="Refresh library"><RefreshCw className="h-3.5 w-3.5" /></button>}
             </div>
             {cloud === 'unconfigured' && <p className="mt-2 text-xs text-[#9c8876]" data-testid="cloud-msg">Cloud library isn&apos;t configured for this deployment. Recording, playback and exports work locally.</p>}
+            {cloudLoadError && <p className="mt-2 text-xs text-[#ff8a7a]" role="alert" data-testid="cloud-load-error">{cloudLoadError}</p>}
             {cloud === 'signed-out' && (
               <p className="mt-2 text-xs text-[#9c8876]" data-testid="cloud-msg">
                 <Link href="/sign-in?next=/studio" className="font-black uppercase tracking-widest text-[#ffb26f] hover:underline">Sign in</Link> to save takes and beats to your private library.

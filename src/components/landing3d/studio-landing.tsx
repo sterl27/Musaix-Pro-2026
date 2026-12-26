@@ -50,19 +50,19 @@ export function StudioLanding({ room }: { room?: string }) {
         <div className="l3d-vignette" aria-hidden="true" />
 
         <div className="l3d-hero-copy">
-          <p className="l3d-kicker l3d-rise" style={{ animationDelay: '0.1s' }}>
+          <p className="l3d-kicker l3d-rise" style={{ animationDelay: '0s' }}>
             Create · Develop · Produce
           </p>
-          <h1 id="l3d-title" className="l3d-title l3d-rise" style={{ animationDelay: '0.25s' }}>
+          <h1 id="l3d-title" className="l3d-title l3d-rise" style={{ animationDelay: '0.05s' }}>
             Musaix Pro
           </h1>
-          <p className="l3d-quote l3d-rise" style={{ animationDelay: '0.45s' }}>
+          <p className="l3d-quote l3d-rise" style={{ animationDelay: '0.15s' }}>
             &ldquo;AI is the instrument, never the hand.&rdquo;
           </p>
-          <p className="l3d-strap l3d-rise" style={{ animationDelay: '0.6s' }}>
+          <p className="l3d-strap l3d-rise" style={{ animationDelay: '0.25s' }}>
             One hub. Multiple tools. Artist in control.
           </p>
-          <div className="l3d-rise l3d-enter-row" style={{ animationDelay: '0.8s' }}>
+          <div className="l3d-rise l3d-enter-row" style={{ animationDelay: '0.35s' }}>
             <EnterButton label="Enter" onClick={onEnterClick} />
             <p className="l3d-hint" aria-hidden="true">
               or press <kbd>Enter</kbd>

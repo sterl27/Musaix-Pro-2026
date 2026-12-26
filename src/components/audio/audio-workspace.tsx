@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type DragEvent } from 'react';
 import { ArrowUpRight, Upload, Play, Plus, Headphones, LogOut, CloudUpload } from 'lucide-react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { authErrorMessage } from '@/lib/auth/errors';
-import { createClient } from '@/lib/supabase/client';
+import { CLIENT_LOAD_MESSAGE, ClientLoadError, loadBrowserClient, whenBrowserClient } from '@/lib/supabase/lazy-client';
 import { TrackRepository, validateAudioFile } from '@/lib/audio/track-repository';
 import type { MusaixTrack } from '@/types/musaix-supabase';
 import { useAudio } from './audio-provider';
@@ -28,9 +28,11 @@ export function AudioWorkspace() {
   const [message,setMessage]=useState(''); const [error,setError]=useState(''); const [configured]=useState(Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY));
   useEffect(()=>{
     mounted.current=true;
-    let off:(()=>void)|undefined;
-    try {
-      const client=createClient(); clientRef.current=client;
+    // whenBrowserClient never attaches after cleanup, and re-attaches if a dropped download recovers.
+    const stop=whenBrowserClient(client=>{
+      clientRef.current=client;
+      // The download recovered: drop its error, but keep any other message on screen.
+      setError(current=>current===CLIENT_LOAD_MESSAGE?'':current);
       const {data}=client.auth.onAuthStateChange((_event,session)=>{
         const epoch=++accountEpoch.current;
         setUser(session?.user.email??(session?.user?'Signed in':null));setTracks([]);
@@ -38,11 +40,14 @@ export function AudioWorkspace() {
         // Defer auth-dependent requests outside the auth callback lock.
         if(session?.user) void Promise.resolve().then(()=>new TrackRepository(client).listTracks()).then(rows=>{if(mounted.current&&epoch===accountEpoch.current)setTracks(rows);}).catch(e=>{if(mounted.current&&epoch===accountEpoch.current)setError(e.message);});
       });
-      off=()=>data.subscription.unsubscribe();
-    } catch { /* Local audio remains available when cloud configuration is absent. */ }
+      return ()=>data.subscription.unsubscribe();
+    },e=>{
+      // Local audio remains available when cloud configuration is absent.
+      if(e instanceof ClientLoadError&&mounted.current)setError(e.message);
+    });
     // The counters deliberately invalidate in-flight work; these are not DOM refs.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    return ()=>{mounted.current=false;++accountEpoch.current;++selection.current;off?.();};
+    return ()=>{mounted.current=false;++accountEpoch.current;++selection.current;stop();};
   },[]);
   const repository=()=>{if(!clientRef.current)throw new Error('Private library is not configured. Local playback is available.');return new TrackRepository(clientRef.current);};
   async function openFile(chosen?:File){
@@ -72,7 +77,7 @@ export function AudioWorkspace() {
     catch(e){if(mounted.current&&epoch===accountEpoch.current){setError(e instanceof Error?e.message:'Save failed.');setMessage('');}}
     finally{busyRef.current=false;if(mounted.current)setBusy(false);}
   }
-  async function signIn(event:React.FormEvent){event.preventDefault();if(busyRef.current)return;busyRef.current=true;setBusy(true);setError('');try{const client=clientRef.current;if(!client)throw new Error('Private library is not configured.');const {error}=await client.auth.signInWithPassword({email,password});if(error)throw error;setPassword('');setMessage('Signed in. Your library is ready.');}catch(e){setError(authErrorMessage(e));}finally{busyRef.current=false;setBusy(false);}}
+  async function signIn(event:React.FormEvent){event.preventDefault();if(busyRef.current)return;busyRef.current=true;setBusy(true);setError('');try{const client=clientRef.current??(configured?await loadBrowserClient():null);if(!client)throw new Error('Private library is not configured.');const {error}=await client.auth.signInWithPassword({email,password});if(error)throw error;setPassword('');setMessage('Signed in. Your library is ready.');}catch(e){setError(e instanceof ClientLoadError?e.message:authErrorMessage(e));}finally{busyRef.current=false;setBusy(false);}}
   async function signOut(){setError('');try{const {error}=await clientRef.current!.auth.signOut();if(error)throw error;setMessage('Signed out.');}catch(e){setError(e instanceof Error?e.message:'Sign out failed.');}}
   function drop(event:DragEvent){event.preventDefault();setDragging(false);if(event.dataTransfer.files.length!==1){setError('Open one song at a time.');return;}void openFile(event.dataTransfer.files[0]);}
   return <main className="audio-workspace">

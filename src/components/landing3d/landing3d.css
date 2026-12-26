@@ -242,7 +242,7 @@ html:has(.l3d) {
 }
 
 .l3d-rise {
-  animation: l3d-rise 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: l3d-rise 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 @keyframes l3d-rise {
   from { opacity: 0; transform: translateY(24px); }
@@ -527,4 +527,13 @@ html:has(.l3d) {
   .l3d-steps-line { transform: none; transition: none; }
   .l3d-stage,
   .l3d-hero-copy { transition: none; }
+}
+
+/* The title is the largest paint on the page: keep it visible from the first frame and only lift it. */
+@media (prefers-reduced-motion: no-preference) {
+  .l3d-title.l3d-rise { animation-name: l3d-lift; }
+}
+@keyframes l3d-lift {
+  from { transform: translateY(16px); }
+  to { transform: none; }
 }

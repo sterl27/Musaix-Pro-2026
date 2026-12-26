@@ -35,7 +35,7 @@ export function ActionPanel({
   const busy = mode === 'saving' || mode === 'generating' || mode === 'exporting';
 
   return (
-    <aside className="rounded-2xl border border-zinc-800 bg-zinc-950/80 p-4 shadow-2xl">
+    <aside aria-label="Project actions" className="rounded-2xl border border-zinc-800 bg-zinc-950/80 p-4 shadow-2xl">
       <div className="mb-4">
         <p className="text-xs uppercase tracking-[0.3em] text-zinc-500">Metadata</p>
         <h2 className="mt-2 text-xl font-semibold">Ship panel</h2>

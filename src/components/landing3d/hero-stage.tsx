@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
-import { getRoom } from './rooms';
 
 type HeroStageProps = { room?: string; onReady?: () => void; onFail?: () => void };
 
@@ -25,7 +24,8 @@ export function HeroStage({ room, onReady, onFail }: HeroStageProps) {
 
     (async () => {
       try {
-        const { StageEngine } = await import('./engine/stage-engine');
+        // The rooms import three.js too, so they load with the engine and stay out of the first paint.
+        const [{ StageEngine }, { getRoom }] = await Promise.all([import('./engine/stage-engine'), import('./rooms')]);
         if (cancelled) return;
         const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
         const stage = new StageEngine(el, getRoom(room), { reducedMotion: mq.matches });
