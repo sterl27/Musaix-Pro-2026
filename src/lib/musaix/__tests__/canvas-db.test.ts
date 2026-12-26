@@ -138,20 +138,27 @@ describe('canvas persistence under owner-only RLS', () => {
 });
 
 describe('canvas client loading', () => {
-  it('reports a failed download as a failure, not as missing configuration', async () => {
+  it('reports a failed download as unavailable, not as missing configuration, and retries on recovery', async () => {
     vi.resetModules();
+    let retry: (() => void) | undefined;
+    const cancel = vi.fn();
     vi.doMock('@/lib/supabase/lazy-client', () => ({
-      loadClientModule: async () => { throw new Error('The sign-in code could not be loaded.'); }
+      loadClientModule: async () => { throw new Error('The sign-in code could not be loaded.'); },
+      retryWhenClientRecovers: (run: () => void) => { retry = run; return cancel; }
     }));
     const db = await import('@/lib/musaix/canvas-db');
     const error = await db.listReferences().catch((e: unknown) => e);
     expect(error).toBeInstanceOf(db.CanvasError);
-    expect((error as InstanceType<typeof db.CanvasError>).kind).toBe('failed');
+    expect((error as InstanceType<typeof db.CanvasError>).kind).toBe('unavailable');
+    expect(db.describeCanvasError(error)).not.toMatch(/Supabase returned an error|not configured/);
     const seen: unknown[] = [];
     const stop = db.watchCanvasSession((session) => seen.push(session));
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(seen).toEqual([]);
+    await vi.waitFor(() => expect(seen).toEqual([{ status: 'unavailable', userId: null }]));
+    expect(retry).toBeTypeOf('function');
+    retry!();
+    await vi.waitFor(() => expect(seen).toHaveLength(2));
     stop();
+    expect(cancel).toHaveBeenCalled();
     vi.doUnmock('@/lib/supabase/lazy-client');
   });
 });

@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActionPanel } from './action-panel';
 import { PromptEditor } from './prompt-editor';
 import { ReferenceQueue } from './reference-queue';
@@ -94,6 +94,15 @@ export function MusaixCanvas() {
   const sessionUserId = session?.userId;
   const canPersist = sessionStatus === 'signed-in';
 
+  // The editor fields as last set by the app (seed or loaded work). Saved work that arrives
+  // late, for example after a slow sign-in download, never replaces fields the user has edited.
+  const editorFields = JSON.stringify([projectName, projectDescription, sourceText, title, artist, sourceType, mood, constraints]);
+  const editorFieldsRef = useRef(editorFields);
+  const baselineFieldsRef = useRef(editorFields);
+  useEffect(() => {
+    editorFieldsRef.current = editorFields;
+  }, [editorFields]);
+
   useEffect(() => {
     let current = '';
     return watchCanvasSession((next) => {
@@ -108,6 +117,7 @@ export function MusaixCanvas() {
       setSelectedReference(seedReference);
       setPrompt((draft) => ({ ...draft, id: undefined, projectId: null, referenceId: seedReference.id }));
       if (next.status === 'unconfigured') setStatus(describeCanvasError(new CanvasError('config', 'Supabase is not configured.')));
+      if (next.status === 'unavailable') setStatus(describeCanvasError(new CanvasError('unavailable', 'The sign-in code could not be loaded.')));
       if (next.status === 'signed-out') setStatus('Signed out. Sign in to generate prompts and to load and save canvas work; until then edits stay in this tab only.');
       if (next.status !== 'signed-out') setNeedsSignIn(false);
       setSession(next);
@@ -122,25 +132,34 @@ export function MusaixCanvas() {
       try {
         const [projectRow, referenceRows] = await Promise.all([loadLatestProject(), listReferences()]);
         if (!live) return;
+        const edited = editorFieldsRef.current !== baselineFieldsRef.current;
 
-        if (projectRow) {
-          setProject(projectRow);
-          setProjectName(projectRow.name);
-          setProjectDescription(projectRow.description ?? '');
-        }
+        if (projectRow) setProject(projectRow);
+        if (referenceRows.length > 0) setReferences(referenceRows);
 
-        if (referenceRows.length > 0) {
-          setReferences(referenceRows);
-          setSelectedReference(referenceRows[0]);
-          setTitle(referenceRows[0].title);
-          setArtist(referenceRows[0].artist ?? '');
-          setSourceType(referenceRows[0].sourceType);
-          setSourceText(referenceRows[0].sourceText);
-          setMood(referenceRows[0].mood ?? '');
-          setConstraints(referenceRows[0].constraints ?? '');
-          setPrompt(fallbackPrompt(referenceRows[0]));
+        if (!edited) {
+          const current = JSON.parse(editorFieldsRef.current) as string[];
+          const name = projectRow?.name ?? current[0];
+          const description = projectRow ? projectRow.description ?? '' : current[1];
+          setProjectName(name);
+          setProjectDescription(description);
+          const first = referenceRows[0];
+          if (first) {
+            setSelectedReference(first);
+            setTitle(first.title);
+            setArtist(first.artist ?? '');
+            setSourceType(first.sourceType);
+            setSourceText(first.sourceText);
+            setMood(first.mood ?? '');
+            setConstraints(first.constraints ?? '');
+            setPrompt(fallbackPrompt(first));
+            baselineFieldsRef.current = JSON.stringify([name, description, first.sourceText, first.title, first.artist ?? '', first.sourceType, first.mood ?? '', first.constraints ?? '']);
+          } else {
+            baselineFieldsRef.current = JSON.stringify([name, description, ...current.slice(2)]);
+          }
         }
-        setStatus(referenceRows.length > 0 ? 'Supabase loaded. Canvas is wired.' : 'Signed in. No saved references yet.');
+        if (edited) setStatus('Saved canvas work is available in the reference queue. Your unsaved edits were kept.');
+        else setStatus(referenceRows.length > 0 ? 'Supabase loaded. Canvas is wired.' : 'Signed in. No saved references yet.');
       } catch (error) {
         if (live) setStatus(`Saved canvas work could not be loaded. ${describeCanvasError(error)}`);
       }
@@ -289,7 +308,7 @@ export function MusaixCanvas() {
     URL.revokeObjectURL(url);
 
     try {
-      if (!canPersist) throw new CanvasError(sessionStatus === 'unconfigured' ? 'config' : 'signed-out', 'Export record requires a session.');
+      if (!canPersist) throw new CanvasError(sessionStatus === 'unconfigured' ? 'config' : sessionStatus === 'unavailable' ? 'unavailable' : 'signed-out', 'Export record requires a session.');
       await saveMarkdownExport({ projectId: project?.id, promptId: prompt.id, filename, content: markdown });
       setStatus('Markdown exported and export row saved.');
     } catch (error) {
@@ -314,6 +333,8 @@ export function MusaixCanvas() {
                 <span className="text-zinc-200">Signed in. Saves go to your project.</span>
               ) : sessionStatus === 'unconfigured' ? (
                 <span>Cloud save is not configured on this deployment.</span>
+              ) : sessionStatus === 'unavailable' ? (
+                <span role="status">Reconnecting to save…</span>
               ) : (
                 <Link href="/sign-in?next=/canvas" className="font-semibold text-pink-400 hover:text-pink-300">
                   Sign in to save →

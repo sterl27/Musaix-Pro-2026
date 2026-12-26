@@ -65,15 +65,45 @@ export function loadBrowserClient(): Promise<SupabaseClient> {
   return pendingClient;
 }
 
+const ONLINE_RETRY_MS = 15_000;
+
+/**
+ * Calls `run` again after a download failure: as soon as another caller loads the
+ * client, when the browser reports it is back online, or (when the browser already
+ * believes it is online, for example because it reconnected during the failed
+ * attempt) after a short wait. Returns a cleanup.
+ */
+export function retryWhenClientRecovers(run: () => void): () => void {
+  let done = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const cleanup = () => {
+    done = true;
+    waiting.delete(fire);
+    if (timer) clearTimeout(timer);
+    if (typeof window !== 'undefined') window.removeEventListener('online', fire);
+  };
+  function fire() {
+    if (done) return;
+    cleanup();
+    run();
+  }
+  waiting.add(fire);
+  if (typeof window !== 'undefined') {
+    window.addEventListener('online', fire);
+    if (typeof navigator === 'undefined' || navigator.onLine !== false) timer = setTimeout(fire, ONLINE_RETRY_MS);
+  }
+  return cleanup;
+}
+
 /**
  * Runs `attach` with the client once it loads. If only the download failed, it
- * tries again when the browser is back online or another caller loads the client,
- * so auth listeners are never left detached while the client is in use. Returns a cleanup.
+ * tries again as `retryWhenClientRecovers` describes, so auth listeners are never
+ * left detached while the client is in use. Returns a cleanup.
  */
 export function whenBrowserClient(attach: (client: SupabaseClient) => (() => void) | void, onUnavailable?: (error: unknown) => void): () => void {
   let live = true;
   let detach: (() => void) | void;
-  let retryOnline: (() => void) | undefined;
+  let cancelRetry: (() => void) | undefined;
   const run = () => {
     loadBrowserClient()
       .then((client) => {
@@ -82,24 +112,13 @@ export function whenBrowserClient(attach: (client: SupabaseClient) => (() => voi
       .catch((error) => {
         if (!live) return;
         onUnavailable?.(error);
-        if (!(error instanceof ClientLoadError)) return;
-        retryOnline = () => {
-          if (typeof window !== 'undefined') window.removeEventListener('online', retryOnline!);
-          waiting.delete(retryOnline!);
-          retryOnline = undefined;
-          if (live) run();
-        };
-        waiting.add(retryOnline);
-        if (typeof window !== 'undefined') window.addEventListener('online', retryOnline);
+        if (error instanceof ClientLoadError) cancelRetry = retryWhenClientRecovers(run);
       });
   };
   run();
   return () => {
     live = false;
-    if (retryOnline) {
-      waiting.delete(retryOnline);
-      if (typeof window !== 'undefined') window.removeEventListener('online', retryOnline);
-    }
+    cancelRetry?.();
     detach?.();
   };
 }
