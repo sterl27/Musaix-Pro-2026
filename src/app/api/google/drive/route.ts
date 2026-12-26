@@ -27,6 +27,7 @@ export async function DELETE() {
     await removeDriveLink(user);
     return NextResponse.json({ connected: false });
   } catch {
-    return NextResponse.json({ error: 'Could not disconnect Google Drive.' }, { status: 500 });
+    // The link is kept when Google could not confirm the revocation, so this can be tried again.
+    return NextResponse.json({ error: 'Could not disconnect Google Drive. Try again in a moment.' }, { status: 502 });
   }
 }

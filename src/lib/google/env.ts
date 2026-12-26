@@ -1,3 +1,5 @@
+import { decodeTokenKey } from './token-crypto';
+
 /**
  * Google settings for Musaix Pro. Every value comes from the environment
  * (Vercel project settings, or .env.local on your machine). Nothing here is a
@@ -29,7 +31,8 @@ export function driveOAuthConfig(env: Record<string, string | undefined> = proce
   const clientSecret = env.GOOGLE_OAUTH_CLIENT_SECRET?.trim();
   const encryptionKey = env.GOOGLE_TOKEN_ENCRYPTION_KEY?.trim();
   const redirectUri = driveRedirectUri(env);
-  if (!clientId || !clientSecret || !encryptionKey || !redirectUri) return null;
+  // A mistyped key would only fail after Google had issued a token, so check its length up front.
+  if (!clientId || !clientSecret || !encryptionKey || !redirectUri || !decodeTokenKey(encryptionKey)) return null;
   return { clientId, clientSecret, redirectUri, encryptionKey };
 }
 

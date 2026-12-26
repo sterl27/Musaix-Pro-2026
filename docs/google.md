@@ -37,7 +37,7 @@ Set these in Vercel (Production and Preview) and in `.env.local`. Never commit t
 | `GOOGLE_OAUTH_REDIRECT_URI` | Optional. Defaults to `NEXT_PUBLIC_APP_URL` + `/api/google/drive/callback` |
 | `GOOGLE_DRIVE_FOLDER_NAME` | Optional. Defaults to `Musaix Pro` |
 
-Changing `GOOGLE_TOKEN_ENCRYPTION_KEY` later disconnects everyone; they connect Drive again.
+Changing `GOOGLE_TOKEN_ENCRYPTION_KEY` later makes every stored link unreadable. The Drive routes then answer 401, and each artist disconnects and connects Drive again.
 
 ## Supabase
 
@@ -49,14 +49,18 @@ All routes require a signed-in, non-guest user.
 
 | Route | What it does |
 | --- | --- |
-| `GET /api/google/drive/connect` | Sends you to Google to allow access, with a one-time state cookie |
-| `GET /api/google/drive/callback` | Google returns here. Saves the encrypted token, then goes to `/studio?drive=connected` (or `denied`, `error`) |
+| `GET /api/google/drive/connect` | Sends you to Google to allow access. Opened on another host, it first moves to the callback host. Refuses with 409 while a connection exists |
+| `GET /api/google/drive/callback` | Google returns here. Checks the signed state cookie and that the same Musaix user is signed in, saves the encrypted token, then goes to `/studio?drive=connected` (or `denied`, `error`) |
 | `GET /api/google/drive` | `{ configured, connected, folderId }` |
-| `DELETE /api/google/drive` | Revokes access at Google and forgets the token. Files stay in Drive |
-| `GET /api/google/drive/files` | Lists files in the Musaix Pro folder |
+| `DELETE /api/google/drive` | Revokes access at Google and forgets the token. Files stay in Drive. If Google can't confirm, it answers 502 and keeps the link so you can try again |
+| `GET /api/google/drive/files` | Lists files in the Musaix Pro folder, 100 at a time, newest first. Pass `nextPageToken` back as `?pageToken=` for the next page |
 | `POST /api/google/drive/files` | Saves a text file: `{ name, mimeType, content }`, plain text, Markdown, CSV or JSON, up to 1 MB |
 | `POST /api/google/drive/uploads` | Starts a resumable upload for audio, video or an image: `{ name, mimeType, size }`, up to 2 GB. Returns `{ uploadUrl }`; the browser PUTs the file there directly, so large files never pass through a Vercel function |
 
 ## What the app can see
 
-`drive.file` lets Musaix Pro see only files and folders it created, or that you opened with it. It cannot read the rest of your Drive.
+`drive.file` lets Musaix Pro see only files and folders it created, or that you opened with it. It cannot read the rest of your Drive. The consent request does not carry over scopes granted to this Google project earlier.
+
+To switch to another Google account, disconnect first, then connect again. Connecting never overwrites an existing link, so no old grant is left without a token to revoke.
+
+The refresh token is sealed with AES-256-GCM, with the owner's user id as authenticated data, so a sealed token copied into another row does not open. The OAuth state cookie is signed with the same key and names the user who started connecting.

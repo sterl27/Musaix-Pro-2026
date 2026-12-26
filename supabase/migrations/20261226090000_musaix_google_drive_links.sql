@@ -8,8 +8,11 @@
 -- No existing table fits: musaix_tracks and the musaix-audio bucket hold
 -- audio, not account links.
 --
--- Owner-only. Signed-in, non-guest users can read, add, update and delete
--- their own row. anon gets nothing.
+-- The sealed token is bound to its owner's id (AES-GCM additional data), so a
+-- token copied into another row does not open.
+--
+-- Owner-only. Signed-in, non-guest users can read, add and delete their own
+-- row, and update only its folder id. anon gets nothing.
 
 create table if not exists public.musaix_google_drive_links (
   user_id uuid primary key default auth.uid() references auth.users(id) on delete cascade,
@@ -31,7 +34,9 @@ alter table public.musaix_google_drive_links enable row level security;
 
 revoke all on public.musaix_google_drive_links from anon;
 revoke all on public.musaix_google_drive_links from authenticated;
-grant select, insert, update, delete on public.musaix_google_drive_links to authenticated;
+grant select, insert, delete on public.musaix_google_drive_links to authenticated;
+-- The sealed token is written once on insert. Updates only move the folder id.
+grant update (folder_id, updated_at) on public.musaix_google_drive_links to authenticated;
 
 drop policy if exists "Users read own drive link" on public.musaix_google_drive_links;
 create policy "Users read own drive link"

@@ -110,8 +110,25 @@ async function geminiPrompt(body: unknown) {
   }
   try {
     const prompt = await generateJsonWithGemini({ system: SYSTEM_PROMPT, prompt: JSON.stringify(body), temperature: 0.7 }, config);
-    return live(prompt);
+    // JSON mode guarantees JSON, not this shape. Anything else gets the labeled stock prompt.
+    return isPromptSet(prompt) ? live(pickPromptFields(prompt)) : stock();
   } catch {
     return stock();
   }
+}
+
+const PROMPT_FIELDS = ['style_prompt', 'structure_prompt', 'vocal_direction', 'production_notes', 'negative_prompt'] as const;
+type PromptFields = Record<(typeof PROMPT_FIELDS)[number], string>;
+
+function isPromptSet(value: unknown): value is PromptFields {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const record = value as Record<string, unknown>;
+  return PROMPT_FIELDS.every(field => {
+    const text = record[field];
+    return typeof text === 'string' && text.trim().length > 0;
+  });
+}
+
+function pickPromptFields(value: PromptFields): PromptFields {
+  return Object.fromEntries(PROMPT_FIELDS.map(field => [field, value[field]])) as PromptFields;
 }

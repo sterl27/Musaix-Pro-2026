@@ -58,6 +58,16 @@ describe('generate-prompt providers', () => {
     expect(await response.json()).toEqual(live);
   });
 
+  it('returns the stock prompt when Gemini answers JSON of the wrong shape', async () => {
+    vi.stubEnv('MUSAIX_PROMPT_PROVIDER', 'gemini');
+    vi.stubEnv('GOOGLE_GENERATIVE_AI_API_KEY', 'g');
+    for (const text of ['{}', JSON.stringify({ ...live, negative_prompt: ['no drums'] }), '[]']) {
+      fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text }] } }] })));
+      const response = await POST(request());
+      expect(response.headers.get('X-Musaix-Prompt-Source')).toBe('fallback');
+    }
+  });
+
   it('returns the labeled stock prompt when Gemini has no key or fails, without trying the gateway', async () => {
     vi.stubEnv('MUSAIX_PROMPT_PROVIDER', 'gemini');
     vi.stubEnv('AI_GATEWAY_API_KEY', 'gw');

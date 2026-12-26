@@ -42,7 +42,8 @@ export function buildDriveAuthUrl(config: DriveOAuthConfig, state: string): stri
   // offline + consent so Google returns a refresh token every time you connect.
   url.searchParams.set('access_type', 'offline');
   url.searchParams.set('prompt', 'consent');
-  url.searchParams.set('include_granted_scopes', 'true');
+  // No include_granted_scopes: this connection must stay limited to drive.file,
+  // even if the same Google account granted wider scopes to this project before.
   url.searchParams.set('state', state);
   return url.toString();
 }
@@ -91,12 +92,19 @@ export async function refreshDriveAccessToken(config: DriveOAuthConfig, refreshT
   return data.access_token;
 }
 
+/**
+ * Revokes the grant at Google. A 400 means Google no longer knows the token
+ * (already revoked or expired), which counts as done. Anything else throws, so
+ * the caller keeps the token and can try again.
+ */
 export async function revokeDriveToken(token: string): Promise<void> {
-  await fetch(REVOKE_URL, {
+  const response = await fetch(REVOKE_URL, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({ token }).toString()
   });
+  if (response.ok || response.status === 400) return;
+  throw new DriveError(`Google token revocation answered ${response.status}.`, response.status);
 }
 
 async function driveFetch(accessToken: string, url: string, init: RequestInit = {}): Promise<Response> {
@@ -126,10 +134,8 @@ export async function ensureDriveFolder(accessToken: string, name: string, known
     }
   }
 
-  const query = `name = ${quoteDriveString(name)} and mimeType = '${FOLDER_MIME}' and trashed = false`;
-  const search = await driveFetch(accessToken, `${DRIVE_API}/files?${new URLSearchParams({ q: query, fields: 'files(id)', pageSize: '1' })}`);
-  const found = (await search.json()) as { files?: Array<{ id: string }> };
-  if (found.files?.[0]?.id) return found.files[0].id;
+  const existing = await findDriveFolder(accessToken, name);
+  if (existing) return existing;
 
   const created = await driveFetch(accessToken, `${DRIVE_API}/files?fields=id`, {
     method: 'POST',
@@ -141,16 +147,49 @@ export async function ensureDriveFolder(accessToken: string, name: string, known
   return folder.id;
 }
 
-export async function listDriveFiles(accessToken: string, folderId: string): Promise<DriveFile[]> {
+/** Oldest matching folder the app made earlier, following every result page before giving up. */
+async function findDriveFolder(accessToken: string, name: string): Promise<string | null> {
+  const query = `name = ${quoteDriveString(name)} and mimeType = '${FOLDER_MIME}' and trashed = false`;
+  let pageToken: string | undefined;
+  for (let page = 0; page < 20; page += 1) {
+    const params = new URLSearchParams({ q: query, fields: 'nextPageToken,files(id)', orderBy: 'createdTime', pageSize: '10' });
+    if (pageToken) params.set('pageToken', pageToken);
+    const response = await driveFetch(accessToken, `${DRIVE_API}/files?${params}`);
+    const data = (await response.json()) as { files?: Array<{ id: string }>; nextPageToken?: string };
+    if (data.files?.[0]?.id) return data.files[0].id;
+    if (!data.nextPageToken) return null;
+    pageToken = data.nextPageToken;
+  }
+  throw new DriveError('Google Drive kept paging without answering the folder search.');
+}
+
+export const DRIVE_PAGE_SIZE = 100;
+
+/** One page of the folder, newest first. Pass nextPageToken back to get the page after it. */
+export async function listDriveFiles(
+  accessToken: string,
+  folderId: string,
+  pageToken?: string | null
+): Promise<{ files: DriveFile[]; nextPageToken: string | null }> {
   const params = new URLSearchParams({
     q: `${quoteDriveString(folderId)} in parents and trashed = false`,
-    fields: `files(${FILE_FIELDS})`,
+    fields: `nextPageToken,files(${FILE_FIELDS})`,
     orderBy: 'modifiedTime desc',
-    pageSize: '100'
+    pageSize: String(DRIVE_PAGE_SIZE)
   });
+  if (pageToken) params.set('pageToken', pageToken);
   const response = await driveFetch(accessToken, `${DRIVE_API}/files?${params}`);
-  const data = (await response.json()) as { files?: DriveFile[] };
-  return data.files ?? [];
+  const data = (await response.json()) as { files?: DriveFile[]; nextPageToken?: string };
+  return { files: data.files ?? [], nextPageToken: data.nextPageToken ?? null };
+}
+
+/** Moves a folder the app made by mistake (a lost race) to the trash. */
+export async function trashDriveFile(accessToken: string, fileId: string): Promise<void> {
+  await driveFetch(accessToken, `${DRIVE_API}/files/${encodeURIComponent(fileId)}?fields=id`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ trashed: true })
+  });
 }
 
 /** Builds a multipart/related body: JSON metadata, then the file content. */

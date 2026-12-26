@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server';
 import { exchangeDriveCode } from '@/lib/google/drive';
-import { saveDriveLink } from '@/lib/google/drive-store';
+import { hasDriveLink, saveDriveLink } from '@/lib/google/drive-store';
 import { driveOAuthConfig } from '@/lib/google/env';
-import { DRIVE_RETURN_PATH, OAUTH_STATE_COOKIE, readCookie, statesMatch } from '@/lib/google/oauth-state';
+import { DRIVE_RETURN_PATH, OAUTH_STATE_COOKIE, openStateCookie, readCookie, statesMatch } from '@/lib/google/oauth-state';
 import { signedInUser } from '@/lib/google/session';
 
 export const runtime = 'nodejs';
@@ -16,17 +16,22 @@ function finish(request: Request, outcome: 'connected' | 'denied' | 'error') {
 
 /** Google sends the artist back here with a one-time code after they allow access. */
 export async function GET(request: Request) {
+  const config = driveOAuthConfig();
+  if (!config) return finish(request, 'error');
+
   const params = new URL(request.url).searchParams;
-  const expected = readCookie(request.headers.get('cookie'), OAUTH_STATE_COOKIE);
-  if (!statesMatch(expected, params.get('state'))) return finish(request, 'error');
+  const cookie = openStateCookie(readCookie(request.headers.get('cookie'), OAUTH_STATE_COOKIE), config.encryptionKey);
+  if (!cookie || !statesMatch(cookie.state, params.get('state'))) return finish(request, 'error');
   if (params.get('error')) return finish(request, 'denied');
 
   const code = params.get('code');
-  const config = driveOAuthConfig();
   const user = await signedInUser();
-  if (!code || !config || !user) return finish(request, 'error');
+  // The token is saved only for the Musaix user who started connecting.
+  if (!code || !user || user.id !== cookie.userId) return finish(request, 'error');
 
   try {
+    // Never replace a link here: the code is not exchanged, so no new grant is left behind.
+    if (await hasDriveLink(user)) return finish(request, 'error');
     const { refreshToken, scope } = await exchangeDriveCode(config, code);
     await saveDriveLink(user, config, refreshToken, scope);
     return finish(request, 'connected');

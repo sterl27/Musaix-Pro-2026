@@ -7,14 +7,16 @@ import {
   DriveError,
   ensureDriveFolder,
   exchangeDriveCode,
+  listDriveFiles,
   multipartBody,
   refreshDriveAccessToken,
+  revokeDriveToken,
   startDriveResumableUpload,
   uploadDriveText
 } from '@/lib/google/drive';
 import { parseTextFile, parseUpload } from '@/lib/google/drive-input';
 import { driveOAuthConfig, driveRedirectUri } from '@/lib/google/env';
-import { readCookie, statesMatch } from '@/lib/google/oauth-state';
+import { openStateCookie, readCookie, sealStateCookie, statesMatch } from '@/lib/google/oauth-state';
 import { decryptToken, encryptToken } from '@/lib/google/token-crypto';
 
 const key = randomBytes(32).toString('base64');
@@ -31,6 +33,7 @@ describe('Drive settings', () => {
     expect(driveOAuthConfig(env)?.redirectUri).toBe('https://sterlai.com/api/google/drive/callback');
     expect(driveRedirectUri({ ...env, GOOGLE_OAUTH_REDIRECT_URI: 'http://localhost:3000/cb' })).toBe('http://localhost:3000/cb');
     expect(driveRedirectUri({ NEXT_PUBLIC_APP_URL: 'not a url' })).toBeNull();
+    expect(driveOAuthConfig({ ...env, GOOGLE_TOKEN_ENCRYPTION_KEY: Buffer.from('too short').toString('base64') })).toBeNull();
   });
 });
 
@@ -50,6 +53,7 @@ describe('Drive OAuth', () => {
     expect(url.searchParams.get('prompt')).toBe('consent');
     expect(url.searchParams.get('state')).toBe('abc');
     expect(url.searchParams.get('redirect_uri')).toBe(config.redirectUri);
+    expect(url.searchParams.has('include_granted_scopes')).toBe(false);
   });
 
   it('exchanges a code and insists on a refresh token', async () => {
@@ -66,6 +70,15 @@ describe('Drive OAuth', () => {
   it('treats a refused refresh as lapsed access', async () => {
     fetchMock.mockResolvedValueOnce(json({ error: 'invalid_grant' }, { status: 400 }));
     await expect(refreshDriveAccessToken(config, 'r')).rejects.toMatchObject({ status: 401 });
+  });
+
+  it('counts an unknown token as revoked and throws when Google cannot confirm', async () => {
+    fetchMock.mockResolvedValueOnce(new Response('', { status: 200 }));
+    await expect(revokeDriveToken('r')).resolves.toBeUndefined();
+    fetchMock.mockResolvedValueOnce(new Response('', { status: 400 }));
+    await expect(revokeDriveToken('r')).resolves.toBeUndefined();
+    fetchMock.mockResolvedValueOnce(new Response('', { status: 503 }));
+    await expect(revokeDriveToken('r')).rejects.toMatchObject({ status: 503 });
   });
 });
 
@@ -90,6 +103,25 @@ describe('Drive files', () => {
     expect(search.searchParams.get('q')).toContain("name = 'Sterl\\'s Musaix'");
     expect(fetchMock.mock.calls[3][1].method).toBe('POST');
     expect(new Headers(fetchMock.mock.calls[3][1].headers).get('Authorization')).toBe('Bearer t');
+  });
+
+  it('follows folder search pages before creating a folder', async () => {
+    fetchMock
+      .mockResolvedValueOnce(json({ files: [], nextPageToken: 'p2' }))
+      .mockResolvedValueOnce(json({ files: [{ id: 'f3' }] }));
+    await expect(ensureDriveFolder('t', 'Musaix Pro')).resolves.toBe('f3');
+    expect(new URL(fetchMock.mock.calls[1][0]).searchParams.get('pageToken')).toBe('p2');
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('lists a page of files and passes the next page token through', async () => {
+    fetchMock.mockResolvedValueOnce(json({ files: [{ id: 'a', name: 'a', mimeType: 'text/plain' }], nextPageToken: 'n2' }));
+    await expect(listDriveFiles('t', 'folder')).resolves.toEqual({ files: [{ id: 'a', name: 'a', mimeType: 'text/plain' }], nextPageToken: 'n2' });
+    expect(new URL(fetchMock.mock.calls[0][0]).searchParams.get('fields')).toContain('nextPageToken');
+
+    fetchMock.mockResolvedValueOnce(json({ files: [] }));
+    await expect(listDriveFiles('t', 'folder', 'n2')).resolves.toEqual({ files: [], nextPageToken: null });
+    expect(new URL(fetchMock.mock.calls[1][0]).searchParams.get('pageToken')).toBe('n2');
   });
 
   it('builds a multipart body and saves text into the folder', async () => {
@@ -134,16 +166,31 @@ describe('Drive input checks', () => {
 });
 
 describe('token sealing and OAuth state', () => {
-  it('round-trips and refuses a wrong key or tampering', () => {
-    const sealed = encryptToken('refresh-token', key);
+  it('round-trips for its owner and refuses a wrong key, another owner or tampering', () => {
+    const sealed = encryptToken('refresh-token', key, 'user-a');
     expect(sealed.startsWith('v1.')).toBe(true);
     expect(sealed).not.toContain('refresh-token');
-    expect(decryptToken(sealed, key)).toBe('refresh-token');
-    expect(() => decryptToken(sealed, randomBytes(32).toString('base64'))).toThrow();
+    expect(decryptToken(sealed, key, 'user-a')).toBe('refresh-token');
+    expect(() => decryptToken(sealed, key, 'user-b')).toThrow();
+    expect(() => decryptToken(sealed, randomBytes(32).toString('base64'), 'user-a')).toThrow();
     const parts = sealed.split('.');
-    parts[3] = Buffer.from('other').toString('base64url');
-    expect(() => decryptToken(parts.join('.'), key)).toThrow();
-    expect(() => encryptToken('x', Buffer.from('short').toString('base64'))).toThrow('32 bytes');
+    const tampered = [...parts];
+    tampered[3] = Buffer.from('other').toString('base64url');
+    expect(() => decryptToken(tampered.join('.'), key, 'user-a')).toThrow();
+    const truncated = [...parts];
+    truncated[2] = Buffer.from(parts[2], 'base64url').subarray(0, 4).toString('base64url');
+    expect(() => decryptToken(truncated.join('.'), key, 'user-a')).toThrow('unknown format');
+    expect(() => encryptToken('x', Buffer.from('short').toString('base64'), 'user-a')).toThrow('32 bytes');
+  });
+
+  it('signs the state cookie with the user who started connecting', () => {
+    const sealed = sealStateCookie('nonce', 'user-a', key);
+    expect(openStateCookie(sealed, key)).toEqual({ state: 'nonce', userId: 'user-a' });
+    const [state, , signature] = sealed.split('.');
+    expect(openStateCookie(`${state}.user-b.${signature}`, key)).toBeNull();
+    expect(openStateCookie(sealed, randomBytes(32).toString('base64'))).toBeNull();
+    expect(openStateCookie('nonce', key)).toBeNull();
+    expect(openStateCookie(null, key)).toBeNull();
   });
 
   it('reads the state cookie and compares states', () => {

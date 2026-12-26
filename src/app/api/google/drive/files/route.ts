@@ -13,14 +13,22 @@ function failure(error: unknown) {
   return NextResponse.json({ error: message }, { status });
 }
 
-/** Lists the files in the artist's Musaix Pro folder. */
-export async function GET() {
+/**
+ * Lists the files in the artist's Musaix Pro folder, 100 at a time, newest
+ * first. Pass the returned nextPageToken as ?pageToken= for the next page.
+ */
+export async function GET(request: Request) {
   const user = await signedInUser();
   if (!user) return NextResponse.json({ error: 'Sign in required.' }, { status: 401 });
+  const pageToken = new URL(request.url).searchParams.get('pageToken');
+  if (pageToken !== null && (pageToken.length === 0 || pageToken.length > 1024)) {
+    return NextResponse.json({ error: 'That page token is not valid.', files: [] }, { status: 400 });
+  }
   try {
     const session = await openDriveSession(user);
     if (!session) return NextResponse.json({ error: 'Connect Google Drive first.', files: [] }, { status: 409 });
-    return NextResponse.json({ folderId: session.folderId, files: await listDriveFiles(session.accessToken, session.folderId) });
+    const page = await listDriveFiles(session.accessToken, session.folderId, pageToken);
+    return NextResponse.json({ folderId: session.folderId, ...page });
   } catch (error) {
     return failure(error);
   }
