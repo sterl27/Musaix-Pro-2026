@@ -19,7 +19,7 @@ const ALTERNATIVES: ProviderAlternative[] = [
   {
     id: 'google_generative_ai',
     repoEvidence:
-      'GOOGLE_GENERATIVE_AI_API_KEY is named in README.md and .env.example. No application source reads it. services/geminiService.ts is legacy code outside the Next app: it expects API_KEY and @google/genai, which is not installed.',
+      'src/lib/google/gemini.ts reads GOOGLE_GENERATIVE_AI_API_KEY for the Canvas prompt route when MUSAIX_PROMPT_PROVIDER=gemini. The research modules do not import it. services/geminiService.ts is legacy code outside the Next app: it expects API_KEY and @google/genai, which is not installed.',
     selectable: false,
     billing: 'would_bill_if_called',
     decision: 'Not integrated. Artist research does not call Gemini.',
