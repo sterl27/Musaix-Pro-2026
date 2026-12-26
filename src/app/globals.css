@@ -117,3 +117,25 @@ body {
   --ring: 292 91% 83%;
   --radius: 0.75rem;
 }
+
+/* Shown only while the browser is offline. */
+.offline-notice {
+  position: fixed;
+  z-index: 70;
+  top: calc(env(safe-area-inset-top) + 12px);
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: calc(100vw - 32px);
+  padding: 10px 16px;
+  border: 1px solid hsl(var(--border));
+  border-radius: 999px;
+  background: hsl(var(--card));
+  color: hsl(var(--foreground));
+  font-size: 13px;
+  line-height: 1.4;
+  text-align: center;
+  box-shadow: 0 12px 32px #0009;
+}
+.offline-notice[hidden] {
+  display: none;
+}

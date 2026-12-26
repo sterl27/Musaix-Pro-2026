@@ -146,4 +146,44 @@ describe('POST /api/generate-prompt', () => {
     expect(response.status).toBe(200);
     expect(response.headers.get('X-Musaix-Prompt-Source')).toBe('fallback');
   });
+
+  it('uses the labeled stock prompt when AI Gateway cannot be reached or times out', async () => {
+    mocks.getUser.mockResolvedValue({ data: { user: { id: 'user-123', is_anonymous: false } }, error: null });
+    fetchMock.mockRejectedValue(new DOMException('The operation timed out.', 'TimeoutError'));
+
+    const response = await POST(makeRequest());
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get('X-Musaix-Prompt-Source')).toBe('fallback');
+    expect(fetchMock.mock.calls[0][1]).toHaveProperty('signal');
+  });
+
+  it('uses the stock prompt when the model answers in the wrong shape', async () => {
+    mocks.getUser.mockResolvedValue({ data: { user: { id: 'user-123', is_anonymous: false } }, error: null });
+    fetchMock.mockResolvedValue(
+      new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify({ style_prompt: 'Only one field' }) } }] }), { status: 200 })
+    );
+
+    const response = await POST(makeRequest());
+
+    expect(response.headers.get('X-Musaix-Prompt-Source')).toBe('fallback');
+  });
+
+  it('answers 400 for a body that is not a JSON object, without calling the model', async () => {
+    mocks.getUser.mockResolvedValue({ data: { user: { id: 'user-123', is_anonymous: false } }, error: null });
+    const broken = new Request('https://sterlai.com/api/generate-prompt', { method: 'POST', body: '{not json' });
+
+    expect((await POST(broken)).status).toBe(400);
+    expect((await POST(makeRequest(['a', 'list']))).status).toBe(400);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('answers 413 for an oversized body, without calling the model', async () => {
+    mocks.getUser.mockResolvedValue({ data: { user: { id: 'user-123', is_anonymous: false } }, error: null });
+
+    const response = await POST(makeRequest({ notes: 'x'.repeat(20_000) }));
+
+    expect(response.status).toBe(413);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
 });

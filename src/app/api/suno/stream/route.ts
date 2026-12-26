@@ -39,7 +39,10 @@ export async function GET(request: Request) {
     return new Response(body, { status: 200, headers });
   } catch (error) {
     const status = error instanceof SunoRequestError ? error.statusCode ?? 502 : error instanceof SunoUrlError ? 400 : 502;
-    const message = error instanceof Error ? error.message : 'Could not stream that Suno clip.';
+    // Only our own Suno errors carry a message written for people; anything else stays generic.
+    const message =
+      error instanceof SunoRequestError || error instanceof SunoUrlError ? error.message : 'Could not stream that Suno clip.';
+    if (status >= 500) console.error('[suno/stream]', error);
     return Response.json({ error: message }, { status });
   }
 }
