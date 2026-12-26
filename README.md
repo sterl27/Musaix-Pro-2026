@@ -28,7 +28,7 @@ The audio-analysis layer extends that foundation into real track intelligence:
 Upload audio -> Extract metrics -> Store JSON -> Generate AI summary -> Export report
 ```
 
-No agent swarm yet. No Pinecone, Chroma, Spotify OAuth, Ableton bridge, Google Drive sync, or multi-agent orchestration until the core analysis loop ships.
+No agent swarm yet. No Pinecone, Chroma, Spotify OAuth, Ableton bridge, automatic Google Drive sync, or multi-agent orchestration until the core analysis loop ships.
 
 ## Stack
 
@@ -65,10 +65,17 @@ SUPABASE_SERVICE_ROLE_KEY=
 AI_GATEWAY_API_KEY=
 MUSAIX_MODEL=openai/gpt-5.5
 GOOGLE_GENERATIVE_AI_API_KEY=
+GEMINI_MODEL=
+MUSAIX_PROMPT_PROVIDER=
 OPENAI_API_KEY=
+GOOGLE_OAUTH_CLIENT_ID=
+GOOGLE_OAUTH_CLIENT_SECRET=
+GOOGLE_TOKEN_ENCRYPTION_KEY=
 MUSAIX_AUDIO_API_URL=http://localhost:8080
 NEXT_PUBLIC_APP_URL=http://localhost:3000
 ```
+
+Gemini and Google Drive run in your own Google Cloud project. Setup, scopes and routes are in `docs/google.md`.
 
 `/research` reads public MusicBrainz, English Wikipedia, and Wikidata, then lets you keep notes and count a short passage you supply. It does not call Vercel AI Gateway, OpenAI, or Gemini, and it does not write an artist analysis. See `docs/artist-research.md`.
 
