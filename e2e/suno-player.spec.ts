@@ -69,12 +69,12 @@ test('floating Suno player switches accounts and plays a mocked clip', async ({ 
   await expect(page.getByRole('region', { name: 'Audio player' })).toBeVisible();
 
   await player.getByRole('button', { name: 'Expand Suno player' }).click();
-  await expect(player.getByRole('button', { name: '@musaixpro' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(player.getByRole('button', { name: '@musaixpro', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await player.getByRole('button', { name: 'Tracklist' }).click();
   await expect(player.getByRole('button', { name: /Studio Sketch/ })).toBeVisible();
 
-  await player.getByRole('button', { name: '@s73rl' }).click();
-  await expect(player.getByRole('button', { name: '@s73rl' })).toHaveAttribute('aria-pressed', 'true');
+  await player.getByRole('button', { name: '@s73rl', exact: true }).click();
+  await expect(player.getByRole('button', { name: '@s73rl', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await expect(player.getByText('No public clips on @musaixpro yet.')).toHaveCount(0);
   await expect(player.getByRole('button', { name: /Night Drive/ })).toBeVisible();
 
