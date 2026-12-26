@@ -11,10 +11,12 @@ const waiting = new Set<() => void>();
 
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
+export const CLIENT_LOAD_MESSAGE = 'The sign-in code could not be loaded. Check the connection and try again.';
+
 /** Thrown when the client code itself could not be downloaded, as opposed to missing configuration. */
 export class ClientLoadError extends Error {
   constructor(cause: unknown) {
-    super('The sign-in code could not be loaded. Check the connection and try again.');
+    super(CLIENT_LOAD_MESSAGE);
     this.name = 'ClientLoadError';
     this.cause = cause;
   }
