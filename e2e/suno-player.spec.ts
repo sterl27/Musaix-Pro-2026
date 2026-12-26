@@ -67,14 +67,17 @@ test('floating Suno player switches accounts and plays a mocked clip', async ({ 
   const player = page.getByRole('region', { name: 'Suno player' });
   await expect(player).toBeVisible();
   await expect(page.getByRole('region', { name: 'Audio player' })).toBeVisible();
+  // Track buttons also carry the handle in their names, so look for the account
+  // switches inside their own group.
+  const accounts = player.getByRole('group', { name: 'Suno account' });
 
   await player.getByRole('button', { name: 'Expand Suno player' }).click();
-  await expect(player.getByRole('button', { name: '@musaixpro', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(accounts.getByRole('button', { name: '@musaixpro' })).toHaveAttribute('aria-pressed', 'true');
   await player.getByRole('button', { name: 'Tracklist' }).click();
   await expect(player.getByRole('button', { name: /Studio Sketch/ })).toBeVisible();
 
-  await player.getByRole('button', { name: '@s73rl', exact: true }).click();
-  await expect(player.getByRole('button', { name: '@s73rl', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await accounts.getByRole('button', { name: '@s73rl' }).click();
+  await expect(accounts.getByRole('button', { name: '@s73rl' })).toHaveAttribute('aria-pressed', 'true');
   await expect(player.getByText('No public clips on @musaixpro yet.')).toHaveCount(0);
   await expect(player.getByRole('button', { name: /Night Drive/ })).toBeVisible();
 
