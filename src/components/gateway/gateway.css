@@ -3,17 +3,17 @@
   flex-direction: column;
   --ink: #09090b;
   --paper: #f3ecdf;
-  --paper-ink: #1a120c;
-  --amber: #ffb26f;
+  --paper-ink: #0e1020;
+  --amber: #f0abfc;
   --amber-deep: #e09445;
-  --rose: #ee2b5b;
-  --line: rgba(255, 178, 111, 0.28);
+  --rose: #9333ea;
+  --line: rgba(240, 171, 252, 0.28);
   --muted: #b3a79c;
   --quiet: #8d8278;
-  color: #f6f1ea;
+  color: #f4f4f8;
   background:
-    radial-gradient(900px 480px at 8% -10%, rgba(255, 178, 111, 0.16), transparent 60%),
-    radial-gradient(700px 420px at 100% 8%, rgba(238, 43, 91, 0.12), transparent 55%),
+    radial-gradient(900px 480px at 8% -10%, rgba(240, 171, 252, 0.16), transparent 60%),
+    radial-gradient(700px 420px at 100% 8%, rgba(147, 51, 234, 0.12), transparent 55%),
     var(--ink);
   font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
   min-height: 100vh;
@@ -35,7 +35,7 @@
   top: -48px;
   z-index: 20;
   background: var(--amber);
-  color: #1a1008;
+  color: #0e1020;
   padding: 8px 12px;
   font-weight: 700;
 }
@@ -181,7 +181,7 @@
 .gw-primary {
   border: 0;
   background: var(--amber);
-  color: #1a1008;
+  color: #0e1020;
 }
 
 .gw-primary:hover {
@@ -191,7 +191,7 @@
 .gw-secondary {
   border: 1px solid var(--line);
   background: transparent;
-  color: #ffe7cb;
+  color: #f5e8ff;
 }
 
 .gw-secondary:hover {
@@ -201,7 +201,7 @@
 .gw-text-btn {
   border: 0;
   background: transparent;
-  color: #ffe7cb;
+  color: #f5e8ff;
   padding-inline: 8px;
 }
 
@@ -306,7 +306,7 @@
   justify-content: space-between;
   gap: 16px;
   padding: 12px 0;
-  border-top: 1px solid rgba(26, 18, 12, 0.12);
+  border-top: 1px solid rgba(12, 14, 30, 0.12);
   font-size: 0.98rem;
 }
 
@@ -354,7 +354,7 @@
   padding: 36px 28px;
   border-radius: 22px;
   background:
-    linear-gradient(160deg, rgba(255, 178, 111, 0.16), transparent 55%),
+    linear-gradient(160deg, rgba(240, 171, 252, 0.16), transparent 55%),
     #14110f;
   border: 1px solid var(--line);
 }
@@ -374,7 +374,7 @@
 }
 
 .gw-footer a {
-  color: #d9cfc4;
+  color: #cfcbdc;
   text-decoration: none;
 }
 
@@ -430,10 +430,10 @@
 .brief-form textarea {
   width: 100%;
   box-sizing: border-box;
-  border: 1px solid rgba(255, 178, 111, 0.28);
+  border: 1px solid rgba(240, 171, 252, 0.28);
   border-radius: 12px;
-  background: #120f0d;
-  color: #f6f1ea;
+  background: #0b0d18;
+  color: #f4f4f8;
   font: inherit;
   font-weight: 450;
   font-size: 16px;
@@ -474,7 +474,7 @@
   content: '';
   flex: 1;
   height: 1px;
-  background: rgba(255, 178, 111, 0.2);
+  background: rgba(240, 171, 252, 0.2);
 }
 
 .auth-links {
@@ -492,7 +492,7 @@
   margin: 0;
   padding: 12px 14px;
   border-radius: 12px;
-  background: rgba(238, 43, 91, 0.12);
+  background: rgba(147, 51, 234, 0.12);
   color: #ffd0dc;
 }
 
@@ -500,8 +500,8 @@
   margin: 0;
   padding: 12px 14px;
   border-radius: 12px;
-  background: rgba(255, 178, 111, 0.12);
-  color: #ffe7cb;
+  background: rgba(240, 171, 252, 0.12);
+  color: #f5e8ff;
 }
 
 .brief-head h1 {
@@ -538,7 +538,7 @@
   padding: 6px 12px;
   border: 1px solid var(--line);
   border-radius: 999px;
-  color: #ffe7cb;
+  color: #f5e8ff;
   font-size: 0.86rem;
   font-weight: 700;
 }
@@ -589,10 +589,10 @@
 .brief-form select {
   width: 100%;
   box-sizing: border-box;
-  border: 1px solid rgba(255, 178, 111, 0.28);
+  border: 1px solid rgba(240, 171, 252, 0.28);
   border-radius: 12px;
-  background: #120f0d;
-  color: #f6f1ea;
+  background: #0b0d18;
+  color: #f4f4f8;
   font: inherit;
   font-weight: 450;
   font-size: 16px;
@@ -624,8 +624,8 @@
 .m1-chips span {
   padding: 3px 10px;
   border-radius: 999px;
-  background: rgba(255, 178, 111, 0.12);
-  color: #ffe7cb;
+  background: rgba(240, 171, 252, 0.12);
+  color: #f5e8ff;
   font-size: 0.82rem;
   font-weight: 600;
 }
