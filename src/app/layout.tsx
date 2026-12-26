@@ -5,6 +5,7 @@ import '@/components/audio/audio.css';
 import '@/components/suno/suno-player.css';
 import { AudioProvider } from '@/components/audio/audio-provider';
 import { AppFrame } from '@/components/gateway/app-frame';
+import { OfflineNotice } from '@/components/site/offline-notice';
 import { SiteNav } from '@/components/site/site-nav';
 import { SunoPlayerHost } from '@/components/suno/suno-player-host';
 import { SunoPlayerProvider } from '@/components/suno/suno-player-provider';
@@ -39,6 +40,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <AudioProvider>
           <SunoPlayerProvider>
             <SiteNav />
+            <OfflineNotice />
             <AppFrame>
               <div id="content">{children}</div>
             </AppFrame>

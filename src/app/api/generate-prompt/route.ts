@@ -16,6 +16,12 @@ const fallback = {
 // so a canned prompt is never shown as if it were generated from the reference.
 const SOURCE_HEADER = 'X-Musaix-Prompt-Source';
 
+// The Canvas sends a reference and a few fields. Anything far larger is not a
+// prompt request, and would only run up the model bill.
+const MAX_BODY_CHARS = 16_000;
+// A slow model answer should not hang the Canvas: after this the stock prompt is used.
+const GATEWAY_TIMEOUT_MS = 20_000;
+
 const SYSTEM_PROMPT =
   'You generate structured Musaix Pro music prompts. Return only strict JSON with style_prompt, structure_prompt, vocal_direction, production_notes, and negative_prompt. Do not include BPM values.';
 
@@ -55,7 +61,19 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Sign in required.' }, { status: 401 });
   }
 
-  const body = await request.json();
+  const raw = await request.text().catch(() => '');
+  if (raw.length > MAX_BODY_CHARS) {
+    return NextResponse.json({ error: 'That request is too large.' }, { status: 413 });
+  }
+  let body: unknown;
+  try {
+    body = JSON.parse(raw);
+  } catch {
+    return NextResponse.json({ error: 'Send the prompt details as JSON.' }, { status: 400 });
+  }
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    return NextResponse.json({ error: 'Send the prompt details as JSON.' }, { status: 400 });
+  }
 
   if (promptProvider() === 'gemini') {
     return geminiPrompt(body);
@@ -67,38 +85,39 @@ export async function POST(request: Request) {
     return stock();
   }
 
-  const response = await fetch('https://ai-gateway.vercel.sh/v1/chat/completions', {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      'Content-Type': 'application/json'
-    },
-    body: JSON.stringify({
-      model: 'openai/gpt-5.5',
-      messages: [
-        {
-          role: 'system',
-          content: SYSTEM_PROMPT
-        },
-        {
-          role: 'user',
-          content: JSON.stringify(body)
-        }
-      ],
-      temperature: 0.7
-    })
-  });
-
-  if (!response.ok) {
-    return stock();
-  }
-
-  const data = await response.json();
-  const text = data?.choices?.[0]?.message?.content;
-
   try {
-    return live(JSON.parse(text));
+    const response = await fetch('https://ai-gateway.vercel.sh/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        model: 'openai/gpt-5.5',
+        messages: [
+          {
+            role: 'system',
+            content: SYSTEM_PROMPT
+          },
+          {
+            role: 'user',
+            content: JSON.stringify(body)
+          }
+        ],
+        temperature: 0.7
+      }),
+      signal: AbortSignal.timeout(GATEWAY_TIMEOUT_MS)
+    });
+
+    if (!response.ok) {
+      return stock();
+    }
+
+    const data = await response.json();
+    const prompt: unknown = JSON.parse(data?.choices?.[0]?.message?.content);
+    return isPromptSet(prompt) ? live(pickPromptFields(prompt)) : stock();
   } catch {
+    // Network trouble, a timeout or an unreadable answer: the labeled stock prompt.
     return stock();
   }
 }
