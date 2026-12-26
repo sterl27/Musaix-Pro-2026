@@ -92,6 +92,7 @@ export function TwoTrackStudio() {
   const [cloud, setCloud] = useState<CloudState>(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ? 'signed-out' : 'unconfigured');
   const [items, setItems] = useState<TwoTrackItem[]>([]);
   const [cloudMsg, setCloudMsg] = useState('');
+  const [cloudLoadError, setCloudLoadError] = useState('');
   const [cloudBusy, setCloudBusy] = useState(false);
   const [takeName, setTakeName] = useState('');
   const [beatName, setBeatName] = useState('');
@@ -125,7 +126,7 @@ export function TwoTrackStudio() {
     // whenBrowserClient never attaches after cleanup, and re-attaches if a dropped download recovers.
     const stop = whenBrowserClient(client => {
       clientRef.current = client;
-      setCloudMsg('');
+      setCloudLoadError('');
       const { data } = client.auth.onAuthStateChange((_event, session) => {
         const epoch = ++accountEpoch.current;
         setItems([]); setCloud(session?.user ? 'signed-in' : 'signed-out');
@@ -137,7 +138,7 @@ export function TwoTrackStudio() {
       return () => data.subscription.unsubscribe();
     }, error => {
       // Cloud stays off when NEXT_PUBLIC_SUPABASE_* is not configured; local recording still works.
-      if (error instanceof ClientLoadError) setCloudMsg(error.message);
+      if (error instanceof ClientLoadError) setCloudLoadError(error.message);
     });
     // The epoch counter deliberately invalidates in-flight work; it is not a DOM ref.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -590,6 +591,7 @@ export function TwoTrackStudio() {
               {cloud === 'signed-in' && <button type="button" className={btn} onClick={() => void refresh()} disabled={cloudBusy} aria-label="Refresh library"><RefreshCw className="h-3.5 w-3.5" /></button>}
             </div>
             {cloud === 'unconfigured' && <p className="mt-2 text-xs text-[#9c8876]" data-testid="cloud-msg">Cloud library isn&apos;t configured for this deployment. Recording, playback and exports work locally.</p>}
+            {cloudLoadError && <p className="mt-2 text-xs text-[#ff8a7a]" role="alert" data-testid="cloud-load-error">{cloudLoadError}</p>}
             {cloud === 'signed-out' && (
               <p className="mt-2 text-xs text-[#9c8876]" data-testid="cloud-msg">
                 <Link href="/sign-in?next=/studio" className="font-black uppercase tracking-widest text-[#ffb26f] hover:underline">Sign in</Link> to save takes and beats to your private library.

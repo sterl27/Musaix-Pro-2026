@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type DragEvent } from 'react';
 import { ArrowUpRight, Upload, Play, Plus, Headphones, LogOut, CloudUpload } from 'lucide-react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { authErrorMessage } from '@/lib/auth/errors';
-import { ClientLoadError, loadBrowserClient, whenBrowserClient } from '@/lib/supabase/lazy-client';
+import { CLIENT_LOAD_MESSAGE, ClientLoadError, loadBrowserClient, whenBrowserClient } from '@/lib/supabase/lazy-client';
 import { TrackRepository, validateAudioFile } from '@/lib/audio/track-repository';
 import type { MusaixTrack } from '@/types/musaix-supabase';
 import { useAudio } from './audio-provider';
@@ -31,6 +31,8 @@ export function AudioWorkspace() {
     // whenBrowserClient never attaches after cleanup, and re-attaches if a dropped download recovers.
     const stop=whenBrowserClient(client=>{
       clientRef.current=client;
+      // The download recovered: drop its error, but keep any other message on screen.
+      setError(current=>current===CLIENT_LOAD_MESSAGE?'':current);
       const {data}=client.auth.onAuthStateChange((_event,session)=>{
         const epoch=++accountEpoch.current;
         setUser(session?.user.email??(session?.user?'Signed in':null));setTracks([]);
