@@ -1,4 +1,6 @@
 import { NextResponse } from 'next/server';
+import { generateJsonWithGemini } from '@/lib/google/gemini';
+import { geminiConfig } from '@/lib/google/env';
 import { supabaseEnv } from '@/lib/supabase/env';
 import { createClient } from '@/lib/supabase/server';
 
@@ -13,6 +15,18 @@ const fallback = {
 // Tells the Canvas whether the prompt came from the model or is the stock fallback,
 // so a canned prompt is never shown as if it were generated from the reference.
 const SOURCE_HEADER = 'X-Musaix-Prompt-Source';
+
+const SYSTEM_PROMPT =
+  'You generate structured Musaix Pro music prompts. Return only strict JSON with style_prompt, structure_prompt, vocal_direction, production_notes, and negative_prompt. Do not include BPM values.';
+
+/**
+ * Which model account writes the prompt. Unset or "gateway" keeps Vercel AI
+ * Gateway. "gemini" calls Gemini in your own Google project with
+ * GOOGLE_GENERATIVE_AI_API_KEY. Neither falls back to the other.
+ */
+function promptProvider(): 'gateway' | 'gemini' {
+  return (process.env.MUSAIX_PROMPT_PROVIDER ?? '').trim().toLowerCase() === 'gemini' ? 'gemini' : 'gateway';
+}
 
 function stock() {
   return NextResponse.json(fallback, { headers: { [SOURCE_HEADER]: 'fallback' } });
@@ -42,6 +56,11 @@ export async function POST(request: Request) {
   }
 
   const body = await request.json();
+
+  if (promptProvider() === 'gemini') {
+    return geminiPrompt(body);
+  }
+
   const apiKey = process.env.AI_GATEWAY_API_KEY;
 
   if (!apiKey) {
@@ -59,8 +78,7 @@ export async function POST(request: Request) {
       messages: [
         {
           role: 'system',
-          content:
-            'You generate structured Musaix Pro music prompts. Return only strict JSON with style_prompt, structure_prompt, vocal_direction, production_notes, and negative_prompt. Do not include BPM values.'
+          content: SYSTEM_PROMPT
         },
         {
           role: 'user',
@@ -80,6 +98,19 @@ export async function POST(request: Request) {
 
   try {
     return live(JSON.parse(text));
+  } catch {
+    return stock();
+  }
+}
+
+async function geminiPrompt(body: unknown) {
+  const config = geminiConfig();
+  if (!config) {
+    return stock();
+  }
+  try {
+    const prompt = await generateJsonWithGemini({ system: SYSTEM_PROMPT, prompt: JSON.stringify(body), temperature: 0.7 }, config);
+    return live(prompt);
   } catch {
     return stock();
   }
