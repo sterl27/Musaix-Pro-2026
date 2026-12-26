@@ -186,7 +186,7 @@ html:has(.l3d) {
   font-size: 0.7rem;
   letter-spacing: 0.2em;
   text-transform: uppercase;
-  color: rgba(255, 255, 255, 0.45);
+  color: rgba(255, 255, 255, 0.62);
 }
 .l3d-hint kbd {
   border: 1px solid rgba(255, 255, 255, 0.25);
@@ -486,7 +486,7 @@ html:has(.l3d) {
   font-size: 0.75rem;
   letter-spacing: 0.4em;
   text-transform: uppercase;
-  color: rgba(255, 255, 255, 0.4);
+  color: rgba(255, 255, 255, 0.6);
 }
 
 /* ---- scroll reveal ---- */

@@ -43,6 +43,7 @@ describe('Suno API routes', () => {
     expect(response.status).toBe(400);
     expect(await response.json()).toMatchObject({ tracks: [], error: 'Only the @musaixpro and @s73rl libraries can be loaded.' });
     expect(fetchMock).not.toHaveBeenCalled();
+    expect(response.headers.get('Cache-Control')).toBe('no-store');
   });
 
   it('returns a normalized library for an allowlisted handle', async () => {
@@ -59,6 +60,7 @@ describe('Suno API routes', () => {
     expect(payload.account.handle).toBe('s73rl');
     expect(payload.tracks[0]).toMatchObject({ id: clip.id, title: 'Night Drive', audioUrl: `/api/suno/stream?id=${clip.id}` });
     expect(String(fetchMock.mock.calls[0][0])).toContain('/api/profiles/s73rl');
+    expect(response.headers.get('Cache-Control')).toBe('public, s-maxage=120, stale-while-revalidate=600');
   });
 
   it('returns a clean empty state when a profile has no public clips', async () => {
@@ -71,6 +73,7 @@ describe('Suno API routes', () => {
     const response = await getLibrary(new Request('https://sterlai.com/api/suno/library?handle=musaixpro'));
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({ tracks: [], error: 'No public clips on @musaixpro yet.' });
+    expect(response.headers.get('Cache-Control')).toBe('no-store');
   });
 
   it('rejects pasted URLs that are not public Suno song links', async () => {

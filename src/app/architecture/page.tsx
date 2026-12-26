@@ -215,8 +215,8 @@ export default function ArchitecturePage() {
         :global(body) { background: #05070c; }
         .observatory-shell { min-height: 100vh; padding: 28px; color: rgba(255,255,255,.92); background: radial-gradient(circle at 80% -10%, rgba(123,47,255,.12), transparent 34%), #05070c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
         .observatory-header { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; max-width: 1480px; margin: 0 auto 24px; }
-        h1 { margin: 4px 0 6px; font-family: Arial, Helvetica, sans-serif; font-size: clamp(2rem, 4vw, 4.5rem); letter-spacing: -.055em; line-height: .95; }
-        h2 { margin: 3px 0 0; font-family: Arial, Helvetica, sans-serif; font-size: 1.05rem; letter-spacing: -.02em; }
+        h1 { margin: 4px 0 6px; font-family: var(--font-sans), system-ui, sans-serif; font-size: clamp(2rem, 4vw, 4.5rem); letter-spacing: -.055em; line-height: .95; }
+        h2 { margin: 3px 0 0; font-family: var(--font-sans), system-ui, sans-serif; font-size: 1.05rem; letter-spacing: -.02em; }
         .eyebrow { margin: 0; color: #00ffc8; font-size: .68rem; letter-spacing: .18em; }
         .subtitle { margin: 0; color: rgba(255,255,255,.42); font-size: .78rem; }
         .header-actions { display: flex; align-items: center; gap: 10px; }

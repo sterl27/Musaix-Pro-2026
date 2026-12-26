@@ -1,4 +1,4 @@
-.suno-player{position:fixed;z-index:40;right:18px;bottom:168px;width:min(360px,calc(100vw - 24px));color:#f6f1ea;font-family:var(--font-sans),Arial,Helvetica,sans-serif;filter:drop-shadow(0 18px 40px #000a);pointer-events:none}
+.suno-player{position:fixed;z-index:40;right:18px;bottom:168px;width:min(360px,calc(100vw - 24px));color:#f6f1ea;font-family:var(--font-sans),ui-sans-serif,system-ui,sans-serif;filter:drop-shadow(0 18px 40px #000a);pointer-events:none}
 .suno-player > *{pointer-events:auto}
 .suno-player[data-docked="true"]{bottom:168px}
 .suno-player[data-compact="true"]{width:auto}
