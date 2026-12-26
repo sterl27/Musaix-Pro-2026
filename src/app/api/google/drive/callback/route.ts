@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { exchangeDriveCode } from '@/lib/google/drive';
+import { exchangeDriveCode, revokeDriveToken } from '@/lib/google/drive';
 import { hasDriveLink, saveDriveLink } from '@/lib/google/drive-store';
 import { driveOAuthConfig } from '@/lib/google/env';
 import { DRIVE_RETURN_PATH, OAUTH_STATE_COOKIE, openStateCookie, readCookie, statesMatch } from '@/lib/google/oauth-state';
@@ -33,7 +33,13 @@ export async function GET(request: Request) {
     // Never replace a link here: the code is not exchanged, so no new grant is left behind.
     if (await hasDriveLink(user)) return finish(request, 'error');
     const { refreshToken, scope } = await exchangeDriveCode(config, code);
-    await saveDriveLink(user, config, refreshToken, scope);
+    try {
+      await saveDriveLink(user, config, refreshToken, scope);
+    } catch {
+      // Without a saved link nothing could revoke this grant later, so revoke it now.
+      await revokeDriveToken(refreshToken).catch(() => undefined);
+      return finish(request, 'error');
+    }
     return finish(request, 'connected');
   } catch {
     return finish(request, 'error');

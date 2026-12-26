@@ -122,20 +122,25 @@ function quoteDriveString(value: string): string {
 /**
  * Returns the Musaix Pro folder's id. Reuses knownId while it exists and is not
  * trashed, then any folder of that name the app made earlier, then creates one.
+ * created is true only when this call made a new, empty folder.
  */
-export async function ensureDriveFolder(accessToken: string, name: string, knownId?: string | null): Promise<string> {
+export async function ensureDriveFolder(
+  accessToken: string,
+  name: string,
+  knownId?: string | null
+): Promise<{ id: string; created: boolean }> {
   if (knownId) {
     try {
       const response = await driveFetch(accessToken, `${DRIVE_API}/files/${encodeURIComponent(knownId)}?fields=id,trashed`);
       const folder = (await response.json()) as { id?: string; trashed?: boolean };
-      if (folder.id && !folder.trashed) return folder.id;
+      if (folder.id && !folder.trashed) return { id: folder.id, created: false };
     } catch (error) {
       if (!(error instanceof DriveError) || error.status !== 404) throw error;
     }
   }
 
   const existing = await findDriveFolder(accessToken, name);
-  if (existing) return existing;
+  if (existing) return { id: existing, created: false };
 
   const created = await driveFetch(accessToken, `${DRIVE_API}/files?fields=id`, {
     method: 'POST',
@@ -144,7 +149,7 @@ export async function ensureDriveFolder(accessToken: string, name: string, known
   });
   const folder = (await created.json()) as { id?: string };
   if (!folder.id) throw new DriveError('Google Drive did not return the new folder.');
-  return folder.id;
+  return { id: folder.id, created: true };
 }
 
 /** Oldest matching folder the app made earlier, following every result page before giving up. */
@@ -183,7 +188,7 @@ export async function listDriveFiles(
   return { files: data.files ?? [], nextPageToken: data.nextPageToken ?? null };
 }
 
-/** Moves a folder the app made by mistake (a lost race) to the trash. */
+/** Moves a folder this request just created, and lost a race with, to the trash. */
 export async function trashDriveFile(accessToken: string, fileId: string): Promise<void> {
   await driveFetch(accessToken, `${DRIVE_API}/files/${encodeURIComponent(fileId)}?fields=id`, {
     method: 'PATCH',

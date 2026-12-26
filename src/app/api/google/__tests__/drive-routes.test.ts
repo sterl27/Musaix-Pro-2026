@@ -126,6 +126,19 @@ describe('Google Drive routes', () => {
     expect(store.saveDriveLink).toHaveBeenCalledWith(user, expect.objectContaining({ clientId: 'client' }), 'r', 'drive.file');
   });
 
+  it('revokes the new grant when the link cannot be saved', async () => {
+    store.saveDriveLink.mockRejectedValueOnce(new Error('insert failed'));
+    fetchMock
+      .mockResolvedValueOnce(new Response(JSON.stringify({ access_token: 'a', refresh_token: 'r', scope: 'drive.file' })))
+      .mockResolvedValueOnce(new Response('', { status: 200 }));
+    const response = await callback(new Request('https://sterlai.com/api/google/drive/callback?code=c&state=good', {
+      headers: { cookie: cookieFor('good') }
+    }));
+    expect(response.headers.get('location')).toBe('https://sterlai.com/studio?drive=error');
+    expect(fetchMock.mock.calls[1][0]).toBe('https://oauth2.googleapis.com/revoke');
+    expect(new URLSearchParams(fetchMock.mock.calls[1][1].body).get('token')).toBe('r');
+  });
+
   it('reports a refusal at Google as denied', async () => {
     const response = await callback(new Request('https://sterlai.com/api/google/drive/callback?error=access_denied&state=good', {
       headers: { cookie: cookieFor('good') }

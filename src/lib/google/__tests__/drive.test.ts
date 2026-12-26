@@ -92,13 +92,13 @@ describe('Drive files', () => {
 
   it('reuses the known folder, else finds or creates one', async () => {
     fetchMock.mockResolvedValueOnce(json({ id: 'f1', trashed: false }));
-    await expect(ensureDriveFolder('t', 'Musaix Pro', 'f1')).resolves.toBe('f1');
+    await expect(ensureDriveFolder('t', 'Musaix Pro', 'f1')).resolves.toEqual({ id: 'f1', created: false });
 
     fetchMock
       .mockResolvedValueOnce(json({}, { status: 404 }))
       .mockResolvedValueOnce(json({ files: [] }))
       .mockResolvedValueOnce(json({ id: 'f2' }));
-    await expect(ensureDriveFolder('t', "Sterl's Musaix", 'gone')).resolves.toBe('f2');
+    await expect(ensureDriveFolder('t', "Sterl's Musaix", 'gone')).resolves.toEqual({ id: 'f2', created: true });
     const search = new URL(fetchMock.mock.calls[2][0]);
     expect(search.searchParams.get('q')).toContain("name = 'Sterl\\'s Musaix'");
     expect(fetchMock.mock.calls[3][1].method).toBe('POST');
@@ -109,7 +109,7 @@ describe('Drive files', () => {
     fetchMock
       .mockResolvedValueOnce(json({ files: [], nextPageToken: 'p2' }))
       .mockResolvedValueOnce(json({ files: [{ id: 'f3' }] }));
-    await expect(ensureDriveFolder('t', 'Musaix Pro')).resolves.toBe('f3');
+    await expect(ensureDriveFolder('t', 'Musaix Pro')).resolves.toEqual({ id: 'f3', created: false });
     expect(new URL(fetchMock.mock.calls[1][0]).searchParams.get('pageToken')).toBe('p2');
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });

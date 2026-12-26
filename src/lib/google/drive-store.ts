@@ -68,32 +68,39 @@ export async function openDriveSession(user: SignedInUser, config: DriveOAuthCon
   const row = await readLink(user);
   if (!row) return null;
   const accessToken = await refreshDriveAccessToken(config, openToken(row, config, user.id));
-  if (row.folder_id) {
-    const folderId = await ensureDriveFolder(accessToken, driveFolderName(), row.folder_id);
-    if (folderId !== row.folder_id) {
-      await user.supabase.from(TABLE).update({ folder_id: folderId, updated_at: new Date().toISOString() }).eq('user_id', user.id);
-    }
-    return { accessToken, folderId };
-  }
+  const folderId = await settleFolder(user, accessToken, row.folder_id);
+  return { accessToken, folderId };
+}
 
-  // First use. Two requests can get here together, so only the first one to
-  // record a folder wins, and every request then uses the recorded id.
-  const created = await ensureDriveFolder(accessToken, driveFolderName(), null);
-  await user.supabase
+/**
+ * Makes sure the recorded folder exists and returns the id that is recorded.
+ * Requests can race here (first use, or after the folder was deleted), so the
+ * folder id is only written over the value this request read, and every request
+ * then uses whatever ended up recorded. Nothing is uploaded until an id is
+ * recorded. A folder is trashed only if this request created it and lost.
+ */
+async function settleFolder(user: SignedInUser, accessToken: string, recorded: string | null): Promise<string> {
+  const folder = await ensureDriveFolder(accessToken, driveFolderName(), recorded);
+  if (folder.id === recorded) return folder.id;
+
+  let update = user.supabase
     .from(TABLE)
-    .update({ folder_id: created, updated_at: new Date().toISOString() })
-    .eq('user_id', user.id)
-    .is('folder_id', null);
-  const settled = await readLink(user);
-  const folderId = settled?.folder_id ?? created;
-  if (folderId !== created) {
+    .update({ folder_id: folder.id, updated_at: new Date().toISOString() })
+    .eq('user_id', user.id);
+  update = recorded === null ? update.is('folder_id', null) : update.eq('folder_id', recorded);
+  const { error } = await update;
+  if (error) throw new DriveError('Could not record the Musaix Pro folder.');
+
+  const settled = (await readLink(user))?.folder_id ?? null;
+  if (!settled) throw new DriveError('Could not record the Musaix Pro folder.');
+  if (settled !== folder.id && folder.created) {
     try {
-      await trashDriveFile(accessToken, created);
+      await trashDriveFile(accessToken, folder.id);
     } catch {
       // An empty spare folder is harmless; the recorded one is used either way.
     }
   }
-  return { accessToken, folderId };
+  return settled;
 }
 
 /**
@@ -104,15 +111,15 @@ export async function openDriveSession(user: SignedInUser, config: DriveOAuthCon
 export async function removeDriveLink(user: SignedInUser, config: DriveOAuthConfig | null = driveOAuthConfig()): Promise<void> {
   const row = await readLink(user);
   if (!row) return;
-  if (config) {
-    let token: string | null = null;
-    try {
-      token = decryptToken(row.refresh_token_sealed, config.encryptionKey, user.id);
-    } catch {
-      token = null;
-    }
-    if (token) await revokeDriveToken(token);
+  // Without the settings the token cannot be revoked, so keep it for a later try.
+  if (!config) throw new DriveError('Google Drive is not set up for this app, so the connection cannot be revoked yet.');
+  let token: string | null = null;
+  try {
+    token = decryptToken(row.refresh_token_sealed, config.encryptionKey, user.id);
+  } catch {
+    token = null;
   }
+  if (token) await revokeDriveToken(token);
   const { error } = await user.supabase.from(TABLE).delete().eq('user_id', user.id);
   if (error) throw new DriveError('Could not remove the Google Drive connection.');
 }
