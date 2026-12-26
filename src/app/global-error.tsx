@@ -4,6 +4,9 @@
 export default function GlobalError({ reset }: { error: Error & { digest?: string }; reset: () => void }) {
   return (
     <html lang="en">
+      <head>
+        <title>Something went wrong · Musaix Pro</title>
+      </head>
       <body style={{ margin: 0, minHeight: '100vh', display: 'grid', placeItems: 'center', background: '#09090b', color: '#fafafa', fontFamily: 'system-ui, sans-serif' }}>
         <main style={{ maxWidth: 520, padding: 24 }}>
           <h1 style={{ fontSize: 32, margin: '0 0 12px' }}>Musaix Pro hit a problem.</h1>

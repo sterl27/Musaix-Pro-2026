@@ -18,7 +18,7 @@ export default function RouteError({ error, reset }: { error: Error & { digest?:
         </Button>
       }
     >
-      <p>Your audio and the rest of the app are fine. Try again, or head back home.</p>
+      <p>The rest of the app still works. Unsaved work in this room, such as a recording you haven&apos;t saved, may be lost. Try again, or head back home.</p>
       {error.digest ? <p className="mt-3 text-sm">Reference: {error.digest}</p> : null}
     </StatusPage>
   );
