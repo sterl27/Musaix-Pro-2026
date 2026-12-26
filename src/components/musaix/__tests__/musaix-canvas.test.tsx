@@ -5,6 +5,9 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 const db = vi.hoisted(() => ({
   session: { status: 'signed-out', userId: null } as { status: string; userId: string | null },
+  deferSession: false,
+  emit: undefined as undefined | ((session: { status: string; userId: string | null }) => void),
+  references: [] as unknown[],
   saveReferenceCard: vi.fn(),
   createProject: vi.fn()
 }));
@@ -15,10 +18,11 @@ vi.mock('@/lib/musaix/canvas-db', async () => {
     CanvasError: actual.CanvasError,
     describeCanvasError: actual.describeCanvasError,
     watchCanvasSession: (callback: (session: typeof db.session) => void) => {
-      callback(db.session);
+      if (db.deferSession) db.emit = callback;
+      else callback(db.session);
       return () => {};
     },
-    listReferences: async () => [],
+    listReferences: async () => db.references,
     loadLatestProject: async () => null,
     createProject: db.createProject,
     saveReferenceCard: db.saveReferenceCard,
@@ -31,6 +35,9 @@ import { MusaixCanvas } from '@/components/musaix/musaix-canvas';
 import { CanvasError } from '@/lib/musaix/canvas-db';
 
 beforeEach(() => {
+  db.deferSession = false;
+  db.emit = undefined;
+  db.references = [];
   db.saveReferenceCard.mockReset();
   db.createProject.mockReset().mockResolvedValue({ id: 'project', name: 'Sterl Studio 06', createdAt: 'now' });
 });
@@ -105,5 +112,27 @@ describe('Prompt generation messages', () => {
     render(<MusaixCanvas />);
     await userEvent.click(screen.getByRole('button', { name: 'Generate Prompt' }));
     expect(await screen.findByText('Prompt generated. Review, edit, then save.')).toBeInTheDocument();
+  });
+});
+
+describe('Canvas saved work that loads late', () => {
+  it('keeps edits made before a delayed sign-in finishes loading saved work', async () => {
+    db.deferSession = true;
+    db.references = [{ id: 'saved', title: 'Saved Title', artist: null, sourceType: 'song', sourceText: 'saved text', mood: null, constraints: null, createdAt: 'now' }];
+    render(<MusaixCanvas />);
+    const title = screen.getByRole('textbox', { name: 'Title' });
+    await userEvent.clear(title);
+    await userEvent.type(title, 'My new idea');
+    db.emit!({ status: 'signed-in', userId: 'owner' });
+    await waitFor(() => expect(screen.getByText(/Your unsaved edits were kept/)).toBeInTheDocument());
+    expect(screen.getByRole('textbox', { name: 'Title' })).toHaveValue('My new idea');
+  });
+
+  it('fills the editor from saved work when nothing was edited', async () => {
+    db.deferSession = true;
+    db.references = [{ id: 'saved', title: 'Saved Title', artist: null, sourceType: 'song', sourceText: 'saved text', mood: null, constraints: null, createdAt: 'now' }];
+    render(<MusaixCanvas />);
+    db.emit!({ status: 'signed-in', userId: 'owner' });
+    await waitFor(() => expect(screen.getByRole('textbox', { name: 'Title' })).toHaveValue('Saved Title'));
   });
 });
