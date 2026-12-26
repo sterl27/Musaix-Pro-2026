@@ -80,7 +80,7 @@ export async function openDriveSession(user: SignedInUser, config: DriveOAuthCon
   const row = await readLink(user);
   if (!row) return null;
   const accessToken = await refreshDriveAccessToken(config, openToken(row, config, user.id));
-  const folderId = await settleFolder(user, accessToken, row.folder_id);
+  const folderId = await settleFolder(user, accessToken, row);
   return { accessToken, folderId };
 }
 
@@ -91,19 +91,27 @@ export async function openDriveSession(user: SignedInUser, config: DriveOAuthCon
  * then uses whatever ended up recorded. Nothing is uploaded until an id is
  * recorded. A folder is trashed only if this request created it and lost.
  */
-async function settleFolder(user: SignedInUser, accessToken: string, recorded: string | null): Promise<string> {
+async function settleFolder(user: SignedInUser, accessToken: string, link: LinkRow): Promise<string> {
+  const recorded = link.folder_id;
   const folder = await ensureDriveFolder(accessToken, driveFolderName(), recorded);
   if (folder.id === recorded) return folder.id;
 
+  // Bound to the token this request opened, so a request that started before a
+  // disconnect and reconnect never writes into, or reads from, the new link.
   let update = user.supabase
     .from(TABLE)
     .update({ folder_id: folder.id, updated_at: new Date().toISOString() })
-    .eq('user_id', user.id);
+    .eq('user_id', user.id)
+    .eq('refresh_token_sealed', link.refresh_token_sealed);
   update = recorded === null ? update.is('folder_id', null) : update.eq('folder_id', recorded);
   const { error } = await update;
   if (error) throw new DriveError('Could not record the Musaix Pro folder.');
 
-  const settled = (await readLink(user))?.folder_id ?? null;
+  const current = await readLink(user);
+  if (!current || current.refresh_token_sealed !== link.refresh_token_sealed) {
+    throw new DriveError('The Google Drive connection changed while this request ran. Try again.', 409);
+  }
+  const settled = current.folder_id;
   if (!settled) throw new DriveError('Could not record the Musaix Pro folder.');
   if (settled !== folder.id && folder.created) {
     try {

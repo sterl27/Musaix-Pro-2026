@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
-import { DriveError, listDriveFiles, uploadDriveText } from '@/lib/google/drive';
+import { listDriveFiles, uploadDriveText } from '@/lib/google/drive';
 import { parseTextFile } from '@/lib/google/drive-input';
+import { driveFailure } from '@/lib/google/drive-response';
 import { openDriveSession } from '@/lib/google/drive-store';
 import { signedInUser } from '@/lib/google/session';
 
@@ -8,9 +9,7 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 function failure(error: unknown) {
-  const status = error instanceof DriveError && error.status === 401 ? 401 : 502;
-  const message = status === 401 ? 'Google Drive access has lapsed. Connect Drive again.' : 'Google Drive did not answer as expected.';
-  return NextResponse.json({ error: message }, { status });
+  return driveFailure(error, 'Google Drive did not answer as expected.');
 }
 
 /**

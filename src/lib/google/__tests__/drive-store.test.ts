@@ -140,6 +140,21 @@ describe('Drive link store', () => {
     expect(db.row?.folder_id).toBe('other');
   });
 
+  it('stops when the connection was replaced while the request ran', async () => {
+    const replaced = encryptToken('newer', key, USER);
+    const { db, user } = fakeSupabase({ refresh_token_sealed: sealed(), folder_id: null }, {
+      afterFirstRead: store => {
+        store.row = { refresh_token_sealed: replaced, folder_id: null };
+      }
+    });
+    fetchMock
+      .mockResolvedValueOnce(json({ access_token: 'a' }))
+      .mockResolvedValueOnce(json({ files: [] }))
+      .mockResolvedValueOnce(json({ id: 'new1' }));
+    await expect(openDriveSession(user, config)).rejects.toMatchObject({ status: 409 });
+    expect(db.row).toEqual({ refresh_token_sealed: replaced, folder_id: null });
+  });
+
   it('refuses to go on when the folder id cannot be recorded', async () => {
     const { user } = fakeSupabase({ refresh_token_sealed: sealed(), folder_id: null }, { updateError: true });
     fetchMock

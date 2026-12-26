@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
-import { DriveError, startDriveResumableUpload } from '@/lib/google/drive';
+import { startDriveResumableUpload } from '@/lib/google/drive';
 import { parseUpload } from '@/lib/google/drive-input';
+import { driveFailure } from '@/lib/google/drive-response';
 import { openDriveSession } from '@/lib/google/drive-store';
 import { signedInUser } from '@/lib/google/session';
 
@@ -37,10 +38,6 @@ export async function POST(request: Request) {
     const uploadUrl = await startDriveResumableUpload(session.accessToken, session.folderId, input, pageOrigin(request));
     return NextResponse.json({ uploadUrl }, { status: 201 });
   } catch (error) {
-    const lapsed = error instanceof DriveError && error.status === 401;
-    return NextResponse.json(
-      { error: lapsed ? 'Google Drive access has lapsed. Connect Drive again.' : 'Google Drive did not start the upload.' },
-      { status: lapsed ? 401 : 502 }
-    );
+    return driveFailure(error, 'Google Drive did not start the upload.');
   }
 }
