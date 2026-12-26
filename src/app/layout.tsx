@@ -18,6 +18,7 @@ export const metadata: Metadata = {
   metadataBase: new URL('https://sterlai.com'),
   title: { default: 'Musaix Pro', template: '%s · Musaix Pro' },
   description,
+  alternates: { canonical: './' },
   openGraph: {
     title: 'Musaix Pro',
     description,

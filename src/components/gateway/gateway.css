@@ -15,7 +15,7 @@
     radial-gradient(900px 480px at 8% -10%, rgba(255, 178, 111, 0.16), transparent 60%),
     radial-gradient(700px 420px at 100% 8%, rgba(238, 43, 91, 0.12), transparent 55%),
     var(--ink);
-  font-family: var(--font-sans), Arial, Helvetica, sans-serif;
+  font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
   min-height: 100vh;
   overflow-x: clip;
 }
