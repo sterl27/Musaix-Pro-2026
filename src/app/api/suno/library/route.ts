@@ -9,7 +9,7 @@ const LIBRARY_CACHE_CONTROL = 'public, s-maxage=120, stale-while-revalidate=600'
 export async function GET(request: Request) {
   const handle = parseHandle(new URL(request.url).searchParams.get('handle'));
   if (typeof handle !== 'string') {
-    return Response.json({ account: null, tracks: [], error: handle.error }, { status: 400 });
+    return Response.json({ account: null, tracks: [], error: handle.error }, { status: 400, headers: { 'Cache-Control': 'no-store' } });
   }
   const library = await loadLibrary(handle);
   // A public profile changes slowly and a cold read walks up to 25 Suno pages,

@@ -43,6 +43,7 @@ describe('Suno API routes', () => {
     expect(response.status).toBe(400);
     expect(await response.json()).toMatchObject({ tracks: [], error: 'Only the @musaixpro and @s73rl libraries can be loaded.' });
     expect(fetchMock).not.toHaveBeenCalled();
+    expect(response.headers.get('Cache-Control')).toBe('no-store');
   });
 
   it('returns a normalized library for an allowlisted handle', async () => {
