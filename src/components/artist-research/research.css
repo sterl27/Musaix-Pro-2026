@@ -27,7 +27,7 @@
 }
 
 .research-brand b {
-  color: #ee2b5b;
+  color: #9333ea;
 }
 
 .research-nav nav,
@@ -50,7 +50,7 @@
 
 .research-kicker {
   margin: 28px 0 0;
-  color: #ffb26f;
+  color: #f0abfc;
   font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.18em;
@@ -80,7 +80,7 @@
 .research-card,
 .research-result {
   margin-top: 22px;
-  border: 1px solid #4d3d31;
+  border: 1px solid #38344f;
   border-radius: 18px;
   background: #11100f;
   padding: 20px;
@@ -96,7 +96,7 @@
 
 .research-status {
   margin: 0;
-  color: #ffd7a8;
+  color: #f0d4ff;
   font-weight: 700;
 }
 
@@ -113,7 +113,7 @@
 .research-form input {
   width: 100%;
   box-sizing: border-box;
-  border: 1px solid #6b5746;
+  border: 1px solid #4d4866;
   border-radius: 12px;
   background: #090909;
   color: #fff;
@@ -145,14 +145,14 @@
 }
 
 .research-primary {
-  background: #ee2b5b;
+  background: #9333ea;
   color: #fff;
 }
 
 .research-secondary {
   background: transparent;
-  color: #ffb26f;
-  border: 1px solid #6b5746 !important;
+  color: #f0abfc;
+  border: 1px solid #4d4866 !important;
 }
 
 .research-page button:disabled {
@@ -173,7 +173,7 @@
 .research-candidate,
 .research-source,
 .research-claim {
-  border: 1px solid #3d3128;
+  border: 1px solid #2a2840;
   border-radius: 14px;
   padding: 14px;
   background: #171412;
@@ -192,11 +192,11 @@
 }
 
 .research-banner {
-  border: 1px solid #ffb26f;
+  border: 1px solid #f0abfc;
   border-radius: 14px;
   background: #3a2a12;
   padding: 12px 14px;
-  color: #ffe6c4;
+  color: #f5e8ff;
   font-weight: 700;
 }
 
@@ -210,8 +210,8 @@
   margin: 0 8px 8px 0;
   border-radius: 999px;
   padding: 4px 8px;
-  background: #2a2118;
-  color: #ffd7a8;
+  background: #1d1b2e;
+  color: #f0d4ff;
   font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.04em;
@@ -220,9 +220,9 @@
 
 .research-page blockquote {
   margin: 10px 0;
-  border-left: 3px solid #ffb26f;
+  border-left: 3px solid #f0abfc;
   padding-left: 12px;
-  color: #fff8ee;
+  color: #faf7ff;
 }
 
 .research-page figure {
@@ -242,7 +242,7 @@
 .research-punch li {
   display: grid;
   gap: 6px;
-  border: 1px solid #4d3d31;
+  border: 1px solid #38344f;
   border-radius: 14px;
   padding: 12px;
   background: #0d0c0b;
@@ -250,7 +250,7 @@
 
 .research-rhyme mark {
   background: #6b4a1e;
-  color: #fff8ee;
+  color: #faf7ff;
   padding: 0 3px;
   border-radius: 4px;
 }
@@ -274,7 +274,7 @@
 
 .research-page th,
 .research-page td {
-  border-bottom: 1px solid #3d3128;
+  border-bottom: 1px solid #2a2840;
   text-align: left;
   vertical-align: top;
   padding: 10px 8px;
@@ -293,14 +293,14 @@
 
 .research-details summary {
   cursor: pointer;
-  color: #ffb26f;
+  color: #f0abfc;
   font-weight: 700;
 }
 
 .research-alternative {
   margin-top: 12px;
   padding-top: 12px;
-  border-top: 1px solid #3d3128;
+  border-top: 1px solid #2a2840;
 }
 
 .research-alternative h3 {
@@ -347,7 +347,7 @@
 }
 
 .research-search-list a {
-  color: #ffb26f;
+  color: #f0abfc;
 }
 
 .research-steps {
@@ -362,8 +362,8 @@
   margin-bottom: 8px;
   border-radius: 999px;
   padding: 4px 8px;
-  background: #2a2118;
-  color: #ffd7a8;
+  background: #1d1b2e;
+  color: #f0d4ff;
   font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.04em;
@@ -382,7 +382,7 @@
 .research-result textarea {
   width: 100%;
   box-sizing: border-box;
-  border: 1px solid #6b5746;
+  border: 1px solid #4d4866;
   border-radius: 12px;
   background: #090909;
   color: #fff;
@@ -419,12 +419,12 @@
 .research-stat-bar {
   height: 10px;
   border-radius: 999px;
-  background: #2a2118;
+  background: #1d1b2e;
 }
 
 .research-stat-bar span {
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: #ffb26f;
+  background: #f0abfc;
 }

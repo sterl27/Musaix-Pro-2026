@@ -1,4 +1,4 @@
-.suno-player{position:fixed;z-index:40;right:18px;bottom:168px;width:min(360px,calc(100vw - 24px));color:#f6f1ea;font-family:var(--font-sans),ui-sans-serif,system-ui,sans-serif;filter:drop-shadow(0 18px 40px #000a);pointer-events:none}
+.suno-player{position:fixed;z-index:40;right:18px;bottom:168px;width:min(360px,calc(100vw - 24px));color:#f4f4f8;font-family:var(--font-sans),ui-sans-serif,system-ui,sans-serif;filter:drop-shadow(0 18px 40px #000a);pointer-events:none}
 .suno-player > *{pointer-events:auto}
 .suno-player[data-docked="true"]{bottom:168px}
 .suno-player[data-compact="true"]{width:auto}
@@ -11,35 +11,39 @@
 .suno-art.lg{width:72px;height:72px;border-radius:16px}
 .suno-meta{min-width:0;flex:1}
 .suno-meta strong,.suno-title{display:block;font-size:13px;font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.suno-meta span,.suno-kicker{display:block;font-size:10px;letter-spacing:1.2px;text-transform:uppercase;color:#b7a89a;margin-top:4px}
-.suno-icon,.suno-play,.suno-chip,.suno-text-btn{border:0;background:transparent;color:#efe7de;display:inline-flex;align-items:center;justify-content:center}
+.suno-meta span,.suno-kicker{display:block;font-size:10px;letter-spacing:1.2px;text-transform:uppercase;color:#a9a3bd;margin-top:4px}
+.suno-icon,.suno-play,.suno-chip,.suno-text-btn{border:0;background:transparent;color:#e9e7f2;display:inline-flex;align-items:center;justify-content:center}
 .suno-icon{width:36px;height:36px;border-radius:10px}
 .suno-icon:hover,.suno-text-btn:hover,.suno-chip:hover{background:#ffffff10}
-.suno-play{width:40px;height:40px;border-radius:50%;background:#f3c7a1;color:#1a120c}
+.suno-play{width:40px;height:40px;border-radius:50%;background:#e9c6f7;color:#0e1020}
 .suno-play:disabled,.suno-icon:disabled{opacity:.4}
 .suno-row{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .suno-accounts{display:flex;gap:6px}
 .suno-chip{border:1px solid #ffffff18;border-radius:999px;padding:6px 10px;font-size:11px;letter-spacing:.4px}
-.suno-chip[aria-pressed="true"]{background:#f3c7a1;color:#1a120c;border-color:#f3c7a1}
+.suno-chip[aria-pressed="true"]{background:#e9c6f7;color:#0e1020;border-color:#e9c6f7}
 .suno-progress{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center}
-.suno-progress time{font-size:10px;font-variant-numeric:tabular-nums;color:#b7a89a;min-width:28px}
-.suno-player input[type=range]{accent-color:#ee2b5b;width:100%}
+.suno-progress time{font-size:10px;font-variant-numeric:tabular-nums;color:#a9a3bd;min-width:28px}
+.suno-player input[type=range]{accent-color:#9333ea;width:100%}
 .suno-tags{display:flex;flex-wrap:wrap;gap:6px}
-.suno-tags span{border:1px solid #ffffff14;border-radius:999px;padding:3px 8px;font-size:10px;color:#d9cfc4}
+.suno-tags span{border:1px solid #ffffff14;border-radius:999px;padding:3px 8px;font-size:10px;color:#cfcbdc}
 .suno-drawer{max-height:240px;overflow:auto;border-top:1px solid #ffffff12;padding-top:10px;display:grid;gap:8px}
-.suno-search,.suno-paste{width:100%;background:#08070b;border:1px solid #ffffff18;color:#f6f1ea;border-radius:10px;padding:8px 10px;font:inherit;font-size:12px}
+.suno-search,.suno-paste{width:100%;background:#08070b;border:1px solid #ffffff18;color:#f4f4f8;border-radius:10px;padding:8px 10px;font:inherit;font-size:12px}
 .suno-list{list-style:none;margin:0;padding:0;display:grid;gap:4px}
-.suno-list button{width:100%;text-align:left;border:0;background:#ffffff05;color:#efe7de;border-radius:10px;padding:8px 10px;display:grid;gap:2px}
-.suno-list button[aria-current="true"]{background:#ee2b5b22;color:#ffd0b0}
-.suno-list small{color:#9d9186;font-size:10px}
-.suno-status{margin:0;font-size:12px;color:#d7b7a4;line-height:1.5}
-.suno-status[data-error="true"]{color:#ffb3c0}
+.suno-list button{width:100%;text-align:left;border:0;background:#ffffff05;color:#e9e7f2;border-radius:10px;padding:8px 10px;display:grid;gap:2px}
+.suno-list button[aria-current="true"]{background:#9333ea33;color:#f3d0ff}
+.suno-list small{color:#9590a8;font-size:10px}
+.suno-status{margin:0;font-size:12px;color:#c4b5d9;line-height:1.5}
+.suno-status[data-error="true"]{color:#f5b8ff}
 .suno-volume{display:flex;align-items:center;gap:6px}
 .suno-volume input{max-width:84px}
-.suno-player :focus-visible{outline:2px solid #f3c7a1;outline-offset:3px}
-.suno-pip-root{margin:0;background:#0d0c11;color:#f6f1ea;min-height:100%}
+.suno-player :focus-visible{outline:2px solid #e9c6f7;outline-offset:3px}
+.suno-pip-root{margin:0;background:#0d0c11;color:#f4f4f8;min-height:100%}
 .suno-pip-root .suno-player{position:static;width:100%;right:auto;bottom:auto;filter:none}
 @media(max-width:700px){.suno-player,.suno-player[data-docked="true"]{top:auto;right:12px;left:auto;bottom:calc(186px + env(safe-area-inset-bottom));width:auto}.suno-player[data-compact="false"]{width:min(280px,calc(100vw - 24px))}.suno-card{max-height:calc(100dvh - 260px - env(safe-area-inset-bottom));overflow:auto}.suno-pill .suno-meta{display:none}}
 @media(prefers-reduced-motion:reduce){.suno-player *{transition:none}}
 /* Short phones: sit under the nav and stop above the audio dock (about 160px plus the safe area). */
 @media(max-width:700px) and (max-height:560px){.suno-player,.suno-player[data-docked="true"]{top:68px;bottom:auto}.suno-card{max-height:max(120px,calc(100dvh - 240px - env(safe-area-inset-bottom)))}}
+/* The empty audio dock is one slim row, so the Suno pill can sit lower. */
+body:has(.audio-dock[data-empty="true"]) .suno-player{bottom:96px}
+@media(max-width:700px){body:has(.audio-dock[data-empty="true"]) .suno-player{bottom:calc(84px + env(safe-area-inset-bottom))}}
+@media(max-width:700px) and (max-height:560px){body:has(.audio-dock[data-empty="true"]) .suno-player{top:68px;bottom:auto}}
