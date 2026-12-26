@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { signOut } from '@/lib/auth/actions';
 import { APP_HOME_PATH, isLandingRoute } from '@/lib/auth/paths';
-import { loadBrowserClient } from '@/lib/supabase/lazy-client';
+import { ClientLoadError, whenBrowserClient } from '@/lib/supabase/lazy-client';
 import { cn } from '@/lib/utils';
 
 /** The one navigation every page shares. Keep it in sync with the rooms on the home page. */
@@ -34,10 +34,10 @@ function useAccount(pathname: string): Account {
   useEffect(() => {
     if (!ACCOUNTS_CONFIGURED) return;
     let live = true;
-    let unsubscribe: (() => void) | undefined;
-    loadBrowserClient()
-      .then(client => {
-        if (!live) return;
+    // whenBrowserClient re-attaches once a dropped download recovers. Until then the
+    // account stays unknown rather than wrongly showing a signed-in visitor "Sign in".
+    const stop = whenBrowserClient(
+      client => {
         client.auth
           .getSession()
           .then(({ data }) => {
@@ -49,14 +49,15 @@ function useAccount(pathname: string): Account {
         const { data } = client.auth.onAuthStateChange((_event, session) => {
           if (live) setAccount(session && !session.user.is_anonymous ? 'signed-in' : 'signed-out');
         });
-        unsubscribe = () => data.subscription.unsubscribe();
-      })
-      .catch(() => {
-        if (live) setAccount('signed-out');
-      });
+        return () => data.subscription.unsubscribe();
+      },
+      error => {
+        if (live && !(error instanceof ClientLoadError)) setAccount('signed-out');
+      }
+    );
     return () => {
       live = false;
-      unsubscribe?.();
+      stop();
     };
     // Re-read on every route change: sign-in and sign-out run on the server.
   }, [pathname]);
