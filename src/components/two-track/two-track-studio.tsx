@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { CloudUpload, Download, FileAudio, Mic, Music2, Play, RefreshCw, Square, Upload } from 'lucide-react';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { loadBrowserClient } from '@/lib/supabase/lazy-client';
+import { ClientLoadError, whenBrowserClient } from '@/lib/supabase/lazy-client';
 import { cn } from '@/lib/utils';
 import { useAudio } from '@/components/audio/audio-provider';
 import { AudioEngine, type BeatMode, type RecState, type Take } from '@/lib/two-track/engine';
@@ -122,12 +122,10 @@ export function TwoTrackStudio() {
 
   useEffect(() => {
     mounted.current = true;
-    let off: (() => void) | undefined;
-    // Effect-local, so a setup that Strict Mode already cleaned up can never subscribe late.
-    let live = true;
-    loadBrowserClient().then(client => {
-      if (!live) return;
+    // whenBrowserClient never attaches after cleanup, and re-attaches if a dropped download recovers.
+    const stop = whenBrowserClient(client => {
       clientRef.current = client;
+      setCloudMsg('');
       const { data } = client.auth.onAuthStateChange((_event, session) => {
         const epoch = ++accountEpoch.current;
         setItems([]); setCloud(session?.user ? 'signed-in' : 'signed-out');
@@ -136,11 +134,14 @@ export function TwoTrackStudio() {
           .then(rows => { if (mounted.current && epoch === accountEpoch.current) setItems(rows); })
           .catch(e => { if (mounted.current && epoch === accountEpoch.current) setCloudMsg(e instanceof Error ? e.message : 'Library failed to load.'); });
       });
-      off = () => data.subscription.unsubscribe();
-    }).catch(() => { /* Cloud stays off when NEXT_PUBLIC_SUPABASE_* is not configured; local recording still works. */ });
+      return () => data.subscription.unsubscribe();
+    }, error => {
+      // Cloud stays off when NEXT_PUBLIC_SUPABASE_* is not configured; local recording still works.
+      if (error instanceof ClientLoadError) setCloudMsg(error.message);
+    });
     // The epoch counter deliberately invalidates in-flight work; it is not a DOM ref.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    return () => { live = false; mounted.current = false; ++accountEpoch.current; off?.(); };
+    return () => { mounted.current = false; ++accountEpoch.current; stop(); };
   }, []);
 
   // push settings into the engine

@@ -2,7 +2,7 @@
 import { createContext, useContext, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { AudioRuntime } from '@/lib/audio/audio-runtime';
 import { EMPTY_PLAYBACK, type AudioTrack } from '@/lib/audio/playback-types';
-import { loadBrowserClient } from '@/lib/supabase/lazy-client';
+import { whenBrowserClient } from '@/lib/supabase/lazy-client';
 const RuntimeContext = createContext<AudioRuntime | null>(null);
 const noSubscribe = () => () => {};
 const emptySnapshot = () => EMPTY_PLAYBACK;
@@ -13,19 +13,17 @@ export function AudioProvider({ children }: { children: ReactNode }) {
     if (!element.current) return;
     const next = new AudioRuntime(element.current);
     setRuntime(next);
-    let unsubscribe: (() => void) | undefined;
-    let live = true;
-    loadBrowserClient().then(client => {
-      if (!live) return;
+    // Local playback works without configured cloud credentials; the listener attaches once the client loads.
+    const stop = whenBrowserClient(client => {
       let previousUser: string | undefined;
       const { data } = client.auth.onAuthStateChange((event, session) => {
         const user = session?.user.id;
         if (event === 'SIGNED_OUT' || (previousUser && previousUser !== user)) next.clearPrivate();
         previousUser = user;
       });
-      unsubscribe = () => data.subscription.unsubscribe();
-    }).catch(() => { /* Local playback works without configured cloud credentials. */ });
-    return () => { live = false; unsubscribe?.(); next.dispose(); };
+      return () => data.subscription.unsubscribe();
+    });
+    return () => { stop(); next.dispose(); };
   }, []);
   return <RuntimeContext.Provider value={runtime}><audio ref={element} preload="metadata" data-testid="global-audio" hidden />{children}</RuntimeContext.Provider>;
 }
