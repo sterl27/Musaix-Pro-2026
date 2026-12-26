@@ -136,3 +136,22 @@ describe('canvas persistence under owner-only RLS', () => {
     ]);
   });
 });
+
+describe('canvas client loading', () => {
+  it('reports a failed download as a failure, not as missing configuration', async () => {
+    vi.resetModules();
+    vi.doMock('@/lib/supabase/lazy-client', () => ({
+      loadClientModule: async () => { throw new Error('The sign-in code could not be loaded.'); }
+    }));
+    const db = await import('@/lib/musaix/canvas-db');
+    const error = await db.listReferences().catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(db.CanvasError);
+    expect((error as InstanceType<typeof db.CanvasError>).kind).toBe('failed');
+    const seen: unknown[] = [];
+    const stop = db.watchCanvasSession((session) => seen.push(session));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(seen).toEqual([]);
+    stop();
+    vi.doUnmock('@/lib/supabase/lazy-client');
+  });
+});
