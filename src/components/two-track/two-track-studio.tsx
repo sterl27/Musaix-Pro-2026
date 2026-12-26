@@ -123,8 +123,10 @@ export function TwoTrackStudio() {
   useEffect(() => {
     mounted.current = true;
     let off: (() => void) | undefined;
+    // Effect-local, so a setup that Strict Mode already cleaned up can never subscribe late.
+    let live = true;
     loadBrowserClient().then(client => {
-      if (!mounted.current) return;
+      if (!live) return;
       clientRef.current = client;
       const { data } = client.auth.onAuthStateChange((_event, session) => {
         const epoch = ++accountEpoch.current;
@@ -138,7 +140,7 @@ export function TwoTrackStudio() {
     }).catch(() => { /* Cloud stays off when NEXT_PUBLIC_SUPABASE_* is not configured; local recording still works. */ });
     // The epoch counter deliberately invalidates in-flight work; it is not a DOM ref.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    return () => { mounted.current = false; ++accountEpoch.current; off?.(); };
+    return () => { live = false; mounted.current = false; ++accountEpoch.current; off?.(); };
   }, []);
 
   // push settings into the engine
