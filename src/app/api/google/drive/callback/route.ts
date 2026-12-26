@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { exchangeDriveCode, revokeDriveToken } from '@/lib/google/drive';
-import { hasDriveLink, saveDriveLink } from '@/lib/google/drive-store';
+import { DriveLinkExistsError, hasDriveLink, saveDriveLink } from '@/lib/google/drive-store';
 import { driveOAuthConfig } from '@/lib/google/env';
 import { DRIVE_RETURN_PATH, OAUTH_STATE_COOKIE, openStateCookie, readCookie, statesMatch } from '@/lib/google/oauth-state';
 import { signedInUser } from '@/lib/google/session';
@@ -35,8 +35,12 @@ export async function GET(request: Request) {
     const { refreshToken, scope } = await exchangeDriveCode(config, code);
     try {
       await saveDriveLink(user, config, refreshToken, scope);
-    } catch {
-      // Without a saved link nothing could revoke this grant later, so revoke it now.
+    } catch (error) {
+      // Another callback for this user saved first. Its token most likely belongs
+      // to the same Google grant, and revoking this one would cut that link too,
+      // so leave it: the saved link can still revoke the grant on disconnect.
+      if (error instanceof DriveLinkExistsError) return finish(request, 'connected');
+      // Otherwise nothing could revoke this grant later, so revoke it now.
       await revokeDriveToken(refreshToken).catch(() => undefined);
       return finish(request, 'error');
     }

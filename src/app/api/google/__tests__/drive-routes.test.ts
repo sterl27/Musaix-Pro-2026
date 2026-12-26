@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const session = vi.hoisted(() => ({ signedInUser: vi.fn() }));
 const store = vi.hoisted(() => ({
+  DriveLinkExistsError: class DriveLinkExistsError extends Error {},
   saveDriveLink: vi.fn(),
   hasDriveLink: vi.fn(),
   openDriveSession: vi.fn(),
@@ -137,6 +138,16 @@ describe('Google Drive routes', () => {
     expect(response.headers.get('location')).toBe('https://sterlai.com/studio?drive=error');
     expect(fetchMock.mock.calls[1][0]).toBe('https://oauth2.googleapis.com/revoke');
     expect(new URLSearchParams(fetchMock.mock.calls[1][1].body).get('token')).toBe('r');
+  });
+
+  it('does not revoke when a concurrent callback saved the link first', async () => {
+    store.saveDriveLink.mockRejectedValueOnce(new store.DriveLinkExistsError());
+    fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ access_token: 'a', refresh_token: 'r', scope: 'drive.file' })));
+    const response = await callback(new Request('https://sterlai.com/api/google/drive/callback?code=c&state=good', {
+      headers: { cookie: cookieFor('good') }
+    }));
+    expect(response.headers.get('location')).toBe('https://sterlai.com/studio?drive=connected');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it('reports a refusal at Google as denied', async () => {

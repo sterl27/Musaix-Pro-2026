@@ -168,4 +168,16 @@ describe('Drive link store', () => {
     await expect(removeDriveLink(kept.user, config)).resolves.toBeUndefined();
     expect(kept.db.row).toBeNull();
   });
+
+  it('does not delete a link connected while this disconnect was revoking the old one', async () => {
+    const replaced = encryptToken('newer', key, USER);
+    const race = fakeSupabase({ refresh_token_sealed: sealed(), folder_id: 'f' }, {
+      afterFirstRead: store => {
+        store.row = { refresh_token_sealed: replaced, folder_id: null };
+      }
+    });
+    fetchMock.mockResolvedValueOnce(new Response('', { status: 200 }));
+    await expect(removeDriveLink(race.user, config)).resolves.toBeUndefined();
+    expect(race.db.row?.refresh_token_sealed).toBe(replaced);
+  });
 });

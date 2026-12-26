@@ -19,9 +19,20 @@ function reconnectRequired(): DriveError {
   return new DriveError('Google Drive access has lapsed. Connect Drive again.', 401);
 }
 
+/** Postgres unique violation: another request already saved this user's link. */
+const UNIQUE_VIOLATION = '23505';
+
+export class DriveLinkExistsError extends DriveError {
+  constructor() {
+    super('Google Drive is already connected.', 409);
+    this.name = 'DriveLinkExistsError';
+  }
+}
+
 /**
  * Saves a new link. It never overwrites one: replacing a connection would drop
  * the only token for the old Google grant, so the artist disconnects first.
+ * Throws DriveLinkExistsError when another request saved a link first.
  */
 export async function saveDriveLink(user: SignedInUser, config: DriveOAuthConfig, refreshToken: string, scope: string): Promise<void> {
   const { error } = await user.supabase.from(TABLE).insert({
@@ -29,6 +40,7 @@ export async function saveDriveLink(user: SignedInUser, config: DriveOAuthConfig
     refresh_token_sealed: encryptToken(refreshToken, config.encryptionKey, user.id),
     scope
   });
+  if (error?.code === UNIQUE_VIOLATION) throw new DriveLinkExistsError();
   if (error) throw new DriveError('Could not save the Google Drive connection.');
 }
 
@@ -120,6 +132,11 @@ export async function removeDriveLink(user: SignedInUser, config: DriveOAuthConf
     token = null;
   }
   if (token) await revokeDriveToken(token);
-  const { error } = await user.supabase.from(TABLE).delete().eq('user_id', user.id);
+  // Delete only the link this request revoked, never one connected since.
+  const { error } = await user.supabase
+    .from(TABLE)
+    .delete()
+    .eq('user_id', user.id)
+    .eq('refresh_token_sealed', row.refresh_token_sealed);
   if (error) throw new DriveError('Could not remove the Google Drive connection.');
 }
