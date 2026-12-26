@@ -1,0 +1,9 @@
+# Light set for CI: the CPU analysis and job loop tests need no GPU models.
+numpy>=1.26
+scipy>=1.12
+soundfile>=0.12
+librosa>=0.11
+pyloudnorm>=0.1.1
+requests>=2.32
+python-dotenv>=1.0
+pytest>=8

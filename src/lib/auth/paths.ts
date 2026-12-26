@@ -10,7 +10,7 @@ const QUIET = new Set([
   '/reset-password'
 ]);
 
-const PROTECTED = new Set(['/brief']);
+const PROTECTED = new Set(['/brief', '/release']);
 
 /** The visualizer draws its own transport, so the global player stays out of the way. */
 const PLAYERLESS = new Set(['/visualizer']);
