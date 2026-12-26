@@ -1,0 +1,58 @@
+.lyric-map-room {
+  background:
+    radial-gradient(circle at 8% -10%, rgba(255, 178, 111, 0.18), transparent 32%),
+    radial-gradient(circle at 92% 0%, rgba(238, 43, 91, 0.14), transparent 26%),
+    #07070a;
+}
+
+.lyric-map-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.lyric-map-stage {
+  background:
+    radial-gradient(circle at 46% 42%, rgba(255, 178, 111, 0.14), transparent 42%),
+    radial-gradient(circle at 70% 80%, rgba(238, 43, 91, 0.08), transparent 36%),
+    #09080b;
+}
+
+.lyric-map-rail {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.22) transparent;
+}
+
+.lyric-map-field {
+  width: 100%;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(7, 7, 10, 0.78);
+  color: #f8f4ee;
+  border-radius: 0.7rem;
+  padding: 0.65rem 0.8rem;
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+.lyric-map-field:focus {
+  outline: none;
+  border-color: hsl(var(--ring));
+  box-shadow: 0 0 0 1px hsl(var(--ring));
+}
+
+.lyric-map-field::placeholder {
+  color: #8d8794;
+}
+
+@media (min-width: 1024px) {
+  .lyric-map-shell {
+    height: calc(100dvh - 3.5rem - 8rem);
+    min-height: 34rem;
+  }
+}
+
+@media (max-width: 700px) {
+  .lyric-map-shell {
+    padding-bottom: 1rem;
+  }
+}

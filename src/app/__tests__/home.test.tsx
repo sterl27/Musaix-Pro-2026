@@ -16,8 +16,8 @@ describe('home', () => {
 
     const rooms = screen.getByRole('region', { name: 'Rooms' });
     const hrefs = within(rooms).getAllByRole('link').map(link => link.getAttribute('href'));
-    expect(hrefs).toEqual(['/studio', '/audio', '/canvas', '/research', '/visualizer']);
-    for (const room of ['Studio', 'Audio', 'Canvas', 'Research', 'Visualizer']) {
+    expect(hrefs).toEqual(['/studio', '/audio', '/canvas', '/research', '/visualizer', '/lyric-map']);
+    for (const room of ['Studio', 'Audio', 'Canvas', 'Research', 'Visualizer', 'Lyric Map']) {
       expect(within(rooms).getByText(room, { exact: true })).toBeInTheDocument();
     }
   });
