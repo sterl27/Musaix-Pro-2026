@@ -13,7 +13,7 @@ vi.mock('@/components/landing3d/engine/stage-engine', () => ({
   },
 }));
 
-import LandingRoute from '@/app/page';
+import { StudioLanding as LandingRoute } from '@/components/landing3d/studio-landing';
 
 function setReducedMotion(reduce: boolean) {
   window.matchMedia = vi.fn().mockImplementation((query: string) => ({

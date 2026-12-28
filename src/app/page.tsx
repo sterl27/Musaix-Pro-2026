@@ -1,12 +1,15 @@
 import type { Metadata } from 'next';
-import { StudioLanding } from '@/components/landing3d/studio-landing';
+import { ModernLanding } from '@/components/landing-modern/modern-landing';
 
 export const metadata: Metadata = {
-  title: { absolute: 'Musaix Pro' },
-  description: 'Artist-first music production. AI is the instrument, never the hand.',
+  title: { absolute: 'MUSAIX Pro' },
+  description: 'MUSAIX Pro — For musicians, producers, and creators. sterlai.com',
 };
 
-/** The front door. A Signal (components/landing/hero-landing) is kept in the code but no longer routed. */
+/**
+ * The front door. The Cinematic Studio / Black & Champagne landing.
+ * The 3D studio (components/landing3d) and A Signal (components/landing) are kept in the code but no longer routed.
+ */
 export default function LandingRoute() {
-  return <StudioLanding />;
+  return <ModernLanding />;
 }
