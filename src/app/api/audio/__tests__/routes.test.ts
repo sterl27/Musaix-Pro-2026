@@ -31,20 +31,27 @@ const measurement = {
 
 function clientFor(track: Record<string, unknown> | null, report: Record<string, unknown> | null = null) {
   const download = vi.fn(async () => ({ data: new Blob(['RIFFWAVE']), error: null }));
+  const savedRow = {
+    id: 'report-1',
+    user_id: 'user-1',
+    track_id: 'track-1',
+    report_version: '1.0.0',
+    skill: 'musaix-librosa-core-loop',
+    summary: { status: 'unavailable', reason: 'Metrics are saved. A summary was not generated yet.' },
+    raw_report: measurement,
+    created_at: '2026-12-30T00:00:00Z'
+  };
   const insertReport = vi.fn(() => ({
     select: () => ({
-      single: async () => ({
-        data: {
-          id: 'report-1',
-          user_id: 'user-1',
-          track_id: 'track-1',
-          report_version: '1.0.0',
-          skill: 'musaix-librosa-core-loop',
-          summary: { status: 'unavailable', reason: 'No model key is configured. Metrics are real; a summary was not generated.' },
-          raw_report: measurement,
-          created_at: '2026-12-30T00:00:00Z'
-        },
-        error: null
+      single: async () => ({ data: savedRow, error: null })
+    })
+  }));
+  const updateReport = vi.fn((patch: { summary?: unknown }) => ({
+    eq: () => ({
+      eq: () => ({
+        select: () => ({
+          single: async () => ({ data: { ...savedRow, summary: patch.summary ?? savedRow.summary }, error: null })
+        })
       })
     })
   }));
@@ -61,6 +68,7 @@ function clientFor(track: Record<string, unknown> | null, report: Record<string,
     if (table === 'musaix_audio_reports') {
       return {
         insert: insertReport,
+        update: updateReport,
         select: () => ({ eq: () => ({ eq: () => ({ order: () => ({ limit: () => ({ maybeSingle: reportMaybe }) }) }) }) })
       };
     }
@@ -70,6 +78,7 @@ function clientFor(track: Record<string, unknown> | null, report: Record<string,
     client: { from, storage: { from: () => ({ download }) } },
     download,
     insertReport,
+    updateReport,
     update
   };
 }
@@ -120,6 +129,62 @@ describe('audio analysis routes', () => {
     expect(body.report.summary.status).toBe('unavailable');
     expect(fake.download).toHaveBeenCalledWith('user-1/track-1.wav');
     expect(fetch).toHaveBeenCalledTimes(1);
+    expect(fake.insertReport).toHaveBeenCalledTimes(1);
+    expect(fake.updateReport).toHaveBeenCalledTimes(1);
+    expect(fake.insertReport.mock.invocationCallOrder[0]).toBeLessThan(fake.updateReport.mock.invocationCallOrder[0] ?? 0);
+  });
+
+  it('saves metrics before asking a model for a summary', async () => {
+    process.env.AI_GATEWAY_API_KEY = 'gateway-test';
+    const fake = clientFor({ id: 'track-1', user_id: 'user-1', title: 'Night sketch', audio_path: 'user-1/track-1.wav' });
+    mocks.signedInAudioUser.mockResolvedValue({ client: fake.client, user: { id: 'user-1' } });
+    const order: string[] = [];
+    fake.insertReport.mockImplementation(() => {
+      order.push('insert');
+      return {
+        select: () => ({
+          single: async () => ({
+            data: {
+              id: 'report-1',
+              user_id: 'user-1',
+              track_id: 'track-1',
+              report_version: '1.0.0',
+              skill: 'musaix-librosa-core-loop',
+              summary: { status: 'unavailable', reason: 'Metrics are saved. A summary was not generated yet.' },
+              raw_report: measurement,
+              created_at: '2026-12-30T00:00:00Z'
+            },
+            error: null
+          })
+        })
+      };
+    });
+    vi.mocked(fetch).mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.includes('/analyze')) {
+        order.push('measure');
+        return new Response(JSON.stringify(measurement), { status: 200 });
+      }
+      order.push('summary');
+      return new Response(JSON.stringify({
+        choices: [{ message: { content: JSON.stringify({
+          headline: 'Steady click',
+          overview: 'Tempo sits near 120 BPM.',
+          notes: ['RMS mean is 0.2.']
+        }) } }]
+      }), { status: 200 });
+    });
+
+    const response = await analyze(new Request('https://sterlai.com/api/audio/analyze', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ trackId: 'track-1' })
+    }));
+    const body = await response.json() as { report: { summary: { status: string; text?: { headline: string } } } };
+    expect(response.status).toBe(200);
+    expect(order).toEqual(['measure', 'insert', 'summary']);
+    expect(body.report.summary.status).toBe('ready');
+    expect(body.report.summary.text?.headline).toBe('Steady click');
   });
 
   it('refuses another user track and a path outside the owner folder', async () => {

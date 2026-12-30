@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Download, Gauge } from 'lucide-react';
 import { strongestPitchClass, type MusaixTrackReport } from '@/lib/audio/analysis-contract';
 import type { MusaixTrack } from '@/types/musaix-supabase';
@@ -43,29 +43,34 @@ export function TrackAnalysisPanel({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
+  const readGeneration = useRef(0);
   const report = signedIn && activeTrackId && loaded?.trackId === activeTrackId ? loaded.report : null;
 
   useEffect(() => {
     if (!signedIn || !activeTrackId) return;
-    let live = true;
+    const generation = ++readGeneration.current;
     void fetch(`/api/audio/reports?trackId=${encodeURIComponent(activeTrackId)}`)
       .then(async response => {
         const body = await response.json() as { report?: MusaixTrackReport | null; error?: string };
-        if (!live) return;
+        if (generation !== readGeneration.current) return;
         if (!response.ok) throw new Error(body.error || 'Unable to load the saved report.');
         setLoaded({ trackId: activeTrackId, report: body.report ?? null });
         setError('');
       })
       .catch(caught => {
-        if (live) setError(caught instanceof Error ? caught.message : 'Unable to load the saved report.');
+        if (generation === readGeneration.current) {
+          setError(caught instanceof Error ? caught.message : 'Unable to load the saved report.');
+        }
       });
     return () => {
-      live = false;
+      readGeneration.current += 1;
     };
   }, [signedIn, activeTrackId]);
 
   async function analyze() {
     if (!activeTrackId || busy) return;
+    const trackId = activeTrackId;
+    readGeneration.current += 1;
     setBusy(true);
     setError('');
     setMessage('Measuring the stored track…');
@@ -73,15 +78,15 @@ export function TrackAnalysisPanel({
       const response = await fetch('/api/audio/analyze', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ trackId: activeTrackId })
+        body: JSON.stringify({ trackId })
       });
       const body = await response.json() as { report?: MusaixTrackReport; error?: string };
       if (!response.ok || !body.report) throw new Error(body.error || 'Analysis failed.');
-      setLoaded({ trackId: activeTrackId, report: body.report });
+      setLoaded({ trackId, report: body.report });
       onAnalyzed?.();
       setMessage(body.report.summary.status === 'ready' ? 'Measured metrics and summary are ready.' : 'Measured metrics are ready. The summary was not generated.');
     } catch (caught) {
-      setLoaded({ trackId: activeTrackId, report: null });
+      setLoaded({ trackId, report: null });
       setError(caught instanceof Error ? caught.message : 'Analysis failed.');
       setMessage('');
     } finally {

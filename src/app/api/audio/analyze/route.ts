@@ -1,6 +1,6 @@
 import { AUDIO_BUCKET, MAX_ANALYSIS_BYTES, ownedAudioPath } from '@/lib/audio/analysis-contract';
 import { signedInAudioUser, unauthorized } from '@/lib/audio/analysis-session';
-import { saveTrackReport } from '@/lib/audio/analysis-store';
+import { saveTrackReport, updateTrackReportSummary } from '@/lib/audio/analysis-store';
 import { summarizeMeasurement } from '@/lib/audio/analysis-summary';
 import { AudioApiError, measureAudioFile } from '@/lib/audio/audio-api';
 import type { MusaixTrack } from '@/types/musaix-supabase';
@@ -9,11 +9,19 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 export const maxDuration = 120;
 
+const ROUTE_BUDGET_MS = maxDuration * 1000;
+const SAVE_BUFFER_MS = 8_000;
+
 function jsonError(message: string, status: number) {
   return Response.json({ error: message }, { status });
 }
 
+function remainingSummaryMs(startedAt: number): number {
+  return ROUTE_BUDGET_MS - (Date.now() - startedAt) - SAVE_BUFFER_MS;
+}
+
 export async function POST(request: Request) {
+  const startedAt = Date.now();
   const session = await signedInAudioUser();
   if (!session) return unauthorized();
 
@@ -43,19 +51,44 @@ export async function POST(request: Request) {
 
   const filename = track.audio_path.endsWith('.mp3') ? `${track.title || 'track'}.mp3` : `${track.title || 'track'}.wav`;
 
+  let measured = false;
   try {
     const measurement = await measureAudioFile(download.data, filename);
-    const summary = await summarizeMeasurement(measurement, track.title);
-    const report = await saveTrackReport(session.client, {
+    measured = true;
+    const saved = await saveTrackReport(session.client, {
       userId: session.user.id,
       trackId: track.id,
       title: track.title,
       measurement,
-      summary
+      summary: {
+        status: 'unavailable',
+        reason: 'Metrics are saved. A summary was not generated yet.'
+      }
     });
-    return Response.json({ report });
+
+    const summary = await summarizeMeasurement(measurement, track.title, process.env, remainingSummaryMs(startedAt));
+    try {
+      const report = await updateTrackReportSummary(session.client, {
+        userId: session.user.id,
+        reportId: saved.id,
+        title: track.title,
+        summary
+      });
+      return Response.json({ report });
+    } catch {
+      return Response.json({
+        report: {
+          ...saved,
+          summary: summary.status === 'ready'
+            ? { status: 'unavailable', reason: 'Metrics are saved. The summary could not be stored.' }
+            : summary
+        }
+      });
+    }
   } catch (caught) {
-    await session.client.from('musaix_tracks').update({ status: 'failed' }).eq('id', track.id).eq('user_id', session.user.id);
+    if (!measured) {
+      await session.client.from('musaix_tracks').update({ status: 'failed' }).eq('id', track.id).eq('user_id', session.user.id);
+    }
     if (caught instanceof AudioApiError) return jsonError(caught.message, caught.status);
     return jsonError(caught instanceof Error ? caught.message : 'Analysis failed.', 500);
   }

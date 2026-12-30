@@ -99,6 +99,23 @@ export async function saveTrackReport(
   return report;
 }
 
+export async function updateTrackReportSummary(
+  client: SupabaseClient,
+  input: { userId: string; reportId: string; title: string; summary: MusaixSummaryState }
+): Promise<MusaixTrackReport> {
+  const { data, error } = await client
+    .from('musaix_audio_reports')
+    .update({ summary: input.summary })
+    .eq('id', input.reportId)
+    .eq('user_id', input.userId)
+    .select('*')
+    .single();
+  if (error || !data) throw new Error(error?.message || 'Unable to store the summary.');
+  const report = reportFromRow(data as MusaixAudioReport, input.title);
+  if (!report) throw new Error('The updated report could not be read back.');
+  return report;
+}
+
 export async function recordExport(
   client: SupabaseClient,
   input: { userId: string; trackId: string; reportId: string; format: 'json' | 'markdown'; filename: string }

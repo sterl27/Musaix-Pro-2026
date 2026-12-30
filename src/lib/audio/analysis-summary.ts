@@ -28,7 +28,19 @@ function userPrompt(measurement: MusaixAnalysisMeasurement, title: string): stri
   });
 }
 
-async function gatewaySummary(measurement: MusaixAnalysisMeasurement, title: string, env: Record<string, string | undefined>): Promise<unknown> {
+const DEFAULT_SUMMARY_TIMEOUT_MS = 45_000;
+
+function summaryTimeoutMs(timeoutMs?: number): number {
+  if (timeoutMs === undefined) return DEFAULT_SUMMARY_TIMEOUT_MS;
+  return Math.max(1, Math.min(DEFAULT_SUMMARY_TIMEOUT_MS, Math.floor(timeoutMs)));
+}
+
+async function gatewaySummary(
+  measurement: MusaixAnalysisMeasurement,
+  title: string,
+  env: Record<string, string | undefined>,
+  timeoutMs: number
+): Promise<unknown> {
   const apiKey = env.AI_GATEWAY_API_KEY?.trim();
   if (!apiKey) throw new Error('AI Gateway is not configured.');
   const response = await fetch('https://ai-gateway.vercel.sh/v1/chat/completions', {
@@ -46,7 +58,7 @@ async function gatewaySummary(measurement: MusaixAnalysisMeasurement, title: str
         { role: 'user', content: userPrompt(measurement, title) }
       ]
     }),
-    signal: AbortSignal.timeout(45_000)
+    signal: AbortSignal.timeout(timeoutMs)
   });
   if (!response.ok) throw new Error(`AI Gateway answered ${response.status}.`);
   const data = await response.json() as { choices?: Array<{ message?: { content?: string } }> };
@@ -55,7 +67,12 @@ async function gatewaySummary(measurement: MusaixAnalysisMeasurement, title: str
   return JSON.parse(text) as unknown;
 }
 
-async function openaiSummary(measurement: MusaixAnalysisMeasurement, title: string, env: Record<string, string | undefined>): Promise<unknown> {
+async function openaiSummary(
+  measurement: MusaixAnalysisMeasurement,
+  title: string,
+  env: Record<string, string | undefined>,
+  timeoutMs: number
+): Promise<unknown> {
   const apiKey = env.OPENAI_API_KEY?.trim();
   if (!apiKey) throw new Error('OpenAI is not configured.');
   const model = env.OPENAI_MODEL?.trim() || 'gpt-4.1-mini';
@@ -74,7 +91,7 @@ async function openaiSummary(measurement: MusaixAnalysisMeasurement, title: stri
         { role: 'user', content: userPrompt(measurement, title) }
       ]
     }),
-    signal: AbortSignal.timeout(45_000)
+    signal: AbortSignal.timeout(timeoutMs)
   });
   if (!response.ok) throw new Error(`OpenAI answered ${response.status}.`);
   const data = await response.json() as { choices?: Array<{ message?: { content?: string } }> };
@@ -86,7 +103,8 @@ async function openaiSummary(measurement: MusaixAnalysisMeasurement, title: stri
 export async function summarizeMeasurement(
   measurement: MusaixAnalysisMeasurement,
   title: string,
-  env: Record<string, string | undefined> = process.env
+  env: Record<string, string | undefined> = process.env,
+  timeoutMs?: number
 ): Promise<MusaixSummaryState> {
   const selected = summaryProvider(env);
   if (!selected) {
@@ -95,22 +113,30 @@ export async function summarizeMeasurement(
       reason: 'No model key is configured. Metrics are real; a summary was not generated.'
     };
   }
+  if (timeoutMs !== undefined && timeoutMs < 1_000) {
+    return {
+      status: 'unavailable',
+      reason: 'The request ran out of time before a summary could be generated. Metrics are saved.'
+    };
+  }
 
+  const budget = summaryTimeoutMs(timeoutMs);
   try {
     let raw: unknown;
     switch (selected.provider) {
       case 'gateway':
-        raw = await gatewaySummary(measurement, title, env);
+        raw = await gatewaySummary(measurement, title, env, budget);
         break;
       case 'gemini':
         raw = await generateJsonWithGemini({
           system: SYSTEM_PROMPT,
           prompt: userPrompt(measurement, title),
-          temperature: 0.2
+          temperature: 0.2,
+          signal: AbortSignal.timeout(budget)
         }, geminiConfig(env));
         break;
       case 'openai':
-        raw = await openaiSummary(measurement, title, env);
+        raw = await openaiSummary(measurement, title, env, budget);
         break;
       default: {
         const exhaustive: never = selected.provider;

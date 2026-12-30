@@ -26,6 +26,14 @@ describe('analysis summary', () => {
     }
   });
 
+  it('does not start a model call when the request has no time left', async () => {
+    const summary = await summarizeMeasurement(measurement, 'Night sketch', { AI_GATEWAY_API_KEY: 'gateway' }, 200);
+    expect(summary).toEqual({
+      status: 'unavailable',
+      reason: 'The request ran out of time before a summary could be generated. Metrics are saved.'
+    });
+  });
+
   it('prefers AI Gateway, then Gemini, then OpenAI', () => {
     expect(summaryProvider({ AI_GATEWAY_API_KEY: 'gateway' })?.provider).toBe('gateway');
     expect(summaryProvider({ GOOGLE_GENERATIVE_AI_API_KEY: 'gemini' })?.provider).toBe('gemini');
