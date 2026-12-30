@@ -8,7 +8,6 @@ export const metadata: Metadata = {
   description: 'MUSAIX Pro — For musicians, producers, and creators. sterlai.com',
 };
 
-/** Rooms already listed on /home, with the same descriptions. */
 const rooms = [
   { href: '/studio', name: 'Studio', line: 'The Audioweaver cockpit and a two-track recorder. Play, record, and export in the browser.' },
   { href: '/audio', name: 'Audio', line: 'Drop one song, save it, measure it, read the summary, and export the report. The player stays with you through Studio and Canvas.' },

@@ -87,7 +87,7 @@ export function SiteNav() {
   if (isLandingRoute(pathname)) return null;
 
   return (
-    <header className="site-nav relative z-[70] border-b border-border bg-background/95 backdrop-blur">
+    <header className="site-nav relative z-[70] border-b border-[rgba(66,66,68,0.55)] bg-[var(--bc-bg)]">
       <a
         href="#content"
         className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-3 focus:z-[80] focus:rounded-md focus:bg-primary focus:px-3 focus:py-2 focus:text-primary-foreground"

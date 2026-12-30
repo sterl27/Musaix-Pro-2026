@@ -17,7 +17,7 @@ test('the front door is the Black & Champagne landing that leads into the app', 
   expect(errors).toEqual([]);
 });
 
-test('Explore Features moves to the feature cards', async ({ page }) => {
+test('Explore Features opens the Features page', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('link', { name: 'Explore Features' }).click();
   await expect(page).toHaveURL(/\/features$/);

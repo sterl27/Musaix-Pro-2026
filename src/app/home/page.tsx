@@ -109,7 +109,7 @@ const ecosystem = [
 
 export default function HomePage() {
   return (
-    <main className="bc-home min-h-[calc(100dvh-14.5rem)] bg-[radial-gradient(circle_at_top_left,rgba(255,178,111,0.16),transparent_32%),radial-gradient(circle_at_82%_12%,rgba(238,43,91,0.14),transparent_26%),hsl(var(--background))] text-foreground md:min-h-[calc(100dvh-11.75rem)]">
+    <main className="bc-home min-h-[calc(100dvh-14.5rem)] text-foreground md:min-h-[calc(100dvh-11.75rem)]">
       <div className="mx-auto flex min-h-[calc(100dvh-14.5rem)] max-w-6xl flex-col px-4 pb-6 pt-4 md:min-h-[calc(100dvh-11.75rem)] md:px-8 md:pt-6 xl:px-10">
         <section className="flex flex-1 flex-col justify-center py-6 md:py-8">
           <Badge variant="outline" className="w-fit border-primary/40 bg-transparent text-[11px] font-bold uppercase tracking-[0.28em] text-primary">

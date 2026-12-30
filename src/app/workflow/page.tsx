@@ -8,10 +8,8 @@ export const metadata: Metadata = {
   description: 'MUSAIX Pro — For musicians, producers, and creators. sterlai.com',
 };
 
-/** The seven steps from the Musaix Pro front door. */
 const steps = ['Ideas', 'Research', 'Create', 'Record', 'Develop', 'Visualize', 'Export'];
 
-/** Canvas keeps this locked path. */
 const canvasPath = ['Reference', 'Prompt', 'Project', 'Export'];
 
 export default function WorkflowPage() {

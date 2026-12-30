@@ -144,9 +144,11 @@
   cursor: pointer;
 }
 
-.research-primary {
-  background: #ee2b5b;
-  color: #fff;
+.research-page button.research-primary {
+  background: var(--bc-satin);
+  color: var(--bc-on-gold);
+  border: 1px solid #c9a36e;
+  box-shadow: inset 0 1px 0 rgba(242, 213, 167, 0.85);
 }
 
 .research-secondary {

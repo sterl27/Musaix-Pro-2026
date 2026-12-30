@@ -3,7 +3,6 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), prefetch: vi.fn() }), usePathname: () => '/' }));
-vi.mock('next/font/google', () => ({ Inter: () => ({ className: 'inter-mock' }) }));
 
 import LandingRoute from '@/app/page';
 

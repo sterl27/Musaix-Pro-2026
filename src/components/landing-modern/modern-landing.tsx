@@ -1,23 +1,14 @@
 'use client';
 
 import Link from 'next/link';
-import { Inter } from 'next/font/google';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { cn } from '@/lib/utils';
 import './modern-landing.css';
 
-const inter = Inter({ subsets: ['latin'], display: 'swap' });
-
-/** The front door's one way in. The previous 3D front door used the same destination. */
-const START_HREF = '/get-started';
-const WORKFLOW_HREF = '/workflow';
-const FEATURES_HREF = '/features';
-
-function WaveMark({ className }: { className?: string }) {
+function WaveMark() {
   return (
-    <svg className={cn('mm-brand-wave', className)} viewBox="0 0 32 28" width="32" height="28" aria-hidden="true" focusable="false">
+    <svg className="mm-brand-wave" viewBox="0 0 32 28" width="32" height="28" aria-hidden="true" focusable="false">
       <rect x="1.2" y="10" width="2.6" height="8" rx="1.3" />
       <rect x="6.4" y="6" width="2.6" height="16" rx="1.3" />
       <rect x="11.6" y="2" width="2.6" height="24" rx="1.3" />
@@ -69,11 +60,6 @@ const FEATURES = [
   },
 ] as const;
 
-/**
- * Front door: Cinematic Studio / Black & Champagne.
- * Overview stays on this page. Features, Workflow, and Get Started lead to the
- * /features, /workflow, and /get-started pages, and /get-started leads on to /home.
- */
 export function ModernLanding() {
   const [menuOpen, setMenuOpen] = useState(false);
   const toggleRef = useRef<HTMLButtonElement>(null);
@@ -115,7 +101,7 @@ export function ModernLanding() {
   }, []);
 
   return (
-    <div className={cn('mm-landing', inter.className)}>
+    <div className="mm-landing">
       <a className="mm-skip" href="#overview">
         Skip to content
       </a>
@@ -134,10 +120,10 @@ export function ModernLanding() {
 
           <nav className="mm-nav-desktop" aria-label="Primary">
             <a href="#overview">Overview</a>
-            <Link href={FEATURES_HREF}>Features</Link>
-            <Link href={WORKFLOW_HREF}>Workflow</Link>
+            <Link href="/features">Features</Link>
+            <Link href="/workflow">Workflow</Link>
             <Button asChild variant="outline" className="mm-btn mm-btn-header">
-              <Link href={START_HREF}>Get Started</Link>
+              <Link href="/get-started">Get Started</Link>
             </Button>
           </nav>
 
@@ -164,14 +150,14 @@ export function ModernLanding() {
           <a href="#overview" onClick={() => closeMenu(false)}>
             Overview
           </a>
-          <Link href={FEATURES_HREF} onClick={() => closeMenu(false)}>
+          <Link href="/features" onClick={() => closeMenu(false)}>
             Features
           </Link>
-          <Link href={WORKFLOW_HREF} onClick={() => closeMenu(false)}>
+          <Link href="/workflow" onClick={() => closeMenu(false)}>
             Workflow
           </Link>
           <Button asChild variant="outline" className="mm-btn mm-btn-header mm-mobile-menu-cta">
-            <Link href={START_HREF} onClick={() => closeMenu(false)}>
+            <Link href="/get-started" onClick={() => closeMenu(false)}>
               Get Started
             </Link>
           </Button>
@@ -193,10 +179,10 @@ export function ModernLanding() {
               <p className="mm-hero-sub">For musicians, producers, and creators.</p>
               <div className="mm-hero-actions">
                 <Button asChild className="mm-btn mm-btn-primary">
-                  <Link href={START_HREF}>Get Started</Link>
+                  <Link href="/get-started">Get Started</Link>
                 </Button>
                 <Button asChild variant="outline" className="mm-btn mm-btn-secondary">
-                  <Link href={FEATURES_HREF}>Explore Features</Link>
+                  <Link href="/features">Explore Features</Link>
                 </Button>
               </div>
             </div>

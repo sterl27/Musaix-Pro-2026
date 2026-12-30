@@ -10,7 +10,6 @@
   --text-muted: #A9A39B;
   --gold: #E3BF88;
   --gold-light: #F2D5A7;
-  --gold-shadow: #B58B57;
   --on-gold: #12100C;
   --gold-satin: linear-gradient(180deg, #F2D5A7 0%, #DDB680 48%, #B58B57 100%);
   --gutter: clamp(24px, 5vw, 72px);
@@ -41,7 +40,7 @@ html:has(.mm-landing) {
     radial-gradient(1200px 480px at 50% -10%, rgba(255, 255, 255, 0.035), transparent 60%),
     var(--bg);
   color: var(--text);
-  font-family: Inter, "Inter Fallback", system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-family: var(--font-inter), system-ui, -apple-system, "Segoe UI", sans-serif;
   font-weight: 400;
   line-height: 1.45;
   overflow-x: clip;
@@ -149,8 +148,7 @@ html:has(.mm-landing) {
   gap: 8px 28px;
 }
 
-.mm-nav-desktop a,
-.mm-nav-btn {
+.mm-nav-desktop a {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
@@ -162,8 +160,7 @@ html:has(.mm-landing) {
   border-radius: 6px;
 }
 
-.mm-nav-desktop a:hover,
-.mm-nav-btn:hover { color: var(--gold-light); }
+.mm-nav-desktop a:hover { color: var(--gold-light); }
 
 .mm-btn {
   display: inline-flex;
@@ -260,8 +257,7 @@ html:has(.mm-landing) {
   background: var(--surface);
   border-top: 1px solid var(--border);
 }
-.mm-mobile-menu a,
-.mm-mobile-menu .mm-nav-btn {
+.mm-mobile-menu a {
   display: flex;
   align-items: center;
   min-height: 48px;

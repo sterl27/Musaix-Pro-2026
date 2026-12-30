@@ -72,7 +72,7 @@ function ParticleCore() {
         <h2 className="text-2xl font-light uppercase tracking-[0.08em] text-[#c7b2a0]">Audioweaver</h2>
         <div className="flex gap-2 text-sm font-black text-[#e8ad70]">
           <span className="rounded-md border border-[#e8ad70] px-2 py-1">A/A</span>
-          <span className="rounded-md border border-[#56493d] px-2 py-1 text-[#685a4f]">B/B</span>
+          <span className="rounded-md border border-[#56493d] px-2 py-1 text-[var(--bc-text-muted)]">B/B</span>
         </div>
       </div>
 
@@ -170,8 +170,8 @@ export default function StudioPage() {
               </div>
 
               <div className="mt-4 grid grid-cols-2 border-t border-[#4a3d31] pt-8 text-center text-[9px] uppercase text-[#8f7b67]">
-                <div>MIDI CC<br /><span className="text-[#55483e]">Record</span></div>
-                <div>Monitor<br /><span className="text-[#55483e]">Input</span></div>
+                <div>MIDI CC<br /><span className="text-[var(--bc-text-muted)]">Record</span></div>
+                <div>Monitor<br /><span className="text-[var(--bc-text-muted)]">Input</span></div>
               </div>
 
               <div className="mt-16 flex items-center justify-between border-t border-[#4a3d31] pt-7">
@@ -187,7 +187,7 @@ export default function StudioPage() {
 
             <section className="rounded-md border border-[#514334] bg-[#171514]/92 p-6">
               <h3 className="text-sm font-black uppercase tracking-wide text-[#cdb8a1]">Patch Browser</h3>
-              <div className="mt-4 flex items-center gap-3 rounded-md border border-[#2d2927] bg-black/70 px-4 py-3 text-[#706861]">
+              <div className="mt-4 flex items-center gap-3 rounded-md border border-[#2d2927] bg-black/70 px-4 py-3 text-[var(--bc-text-muted)]">
                 <Search className="h-5 w-5" />
                 <span>Search...</span>
               </div>
@@ -226,7 +226,7 @@ export default function StudioPage() {
             <TwoTrackStudio />
           </div>
 
-          <footer className="flex h-8 items-center justify-between border-t border-[#3d3128] px-7 text-[10px] uppercase tracking-widest text-[#6f5f51]">
+          <footer className="flex h-8 items-center justify-between border-t border-[#3d3128] px-7 text-[10px] uppercase tracking-widest text-[var(--bc-text-muted)]">
             <span>Status: <b className="text-[#74ff67]">Connected</b></span>
             <span>Documentation · Privacy Policy · Changelog · © 2026 Musaix Technologies</span>
           </footer>

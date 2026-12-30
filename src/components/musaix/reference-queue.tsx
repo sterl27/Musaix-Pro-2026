@@ -22,7 +22,7 @@ export function ReferenceQueue({ references, selectedId, onSelect }: ReferenceQu
             onClick={() => onSelect(reference)}
             className={`w-full rounded-xl border p-3 text-left transition ${
               selectedId === reference.id
-                ? 'border-pink-500 bg-pink-500/10'
+                ? 'border-[var(--bc-gold)] bg-[rgba(227,191,136,0.10)]'
                 : 'border-zinc-800 bg-zinc-900/70 hover:border-zinc-600'
             }`}
           >
@@ -33,7 +33,7 @@ export function ReferenceQueue({ references, selectedId, onSelect }: ReferenceQu
               </span>
             </div>
             <p className="mt-2 line-clamp-3 text-sm text-zinc-400">{reference.sourceText}</p>
-            {reference.constraints ? <p className="mt-2 text-xs text-pink-300">{reference.constraints}</p> : null}
+            {reference.constraints ? <p className="mt-2 text-xs text-[var(--bc-gold)]">{reference.constraints}</p> : null}
           </button>
         ))}
       </div>
