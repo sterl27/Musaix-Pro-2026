@@ -41,11 +41,12 @@ export function TrackAnalysisPanel({
 }) {
   const [loaded, setLoaded] = useState<{ trackId: string; report: MusaixTrackReport | null } | null>(null);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  const [message, setMessage] = useState('');
+  const [notice, setNotice] = useState<{ trackId: string; error: string; message: string } | null>(null);
   const readGeneration = useRef(0);
   const activeTrackIdRef = useRef(activeTrackId);
   const report = signedIn && activeTrackId && loaded?.trackId === activeTrackId ? loaded.report : null;
+  const error = notice?.trackId === activeTrackId ? notice.error : '';
+  const message = notice?.trackId === activeTrackId ? notice.message : '';
 
   useEffect(() => {
     activeTrackIdRef.current = activeTrackId;
@@ -60,11 +61,15 @@ export function TrackAnalysisPanel({
         if (generation !== readGeneration.current) return;
         if (!response.ok) throw new Error(body.error || 'Unable to load the saved report.');
         setLoaded({ trackId: activeTrackId, report: body.report ?? null });
-        setError('');
+        setNotice({ trackId: activeTrackId, error: '', message: '' });
       })
       .catch(caught => {
         if (generation === readGeneration.current) {
-          setError(caught instanceof Error ? caught.message : 'Unable to load the saved report.');
+          setNotice({
+            trackId: activeTrackId,
+            error: caught instanceof Error ? caught.message : 'Unable to load the saved report.',
+            message: ''
+          });
         }
       });
     return () => {
@@ -77,8 +82,7 @@ export function TrackAnalysisPanel({
     const trackId = activeTrackId;
     readGeneration.current += 1;
     setBusy(true);
-    setError('');
-    setMessage('Measuring the stored track…');
+    setNotice({ trackId, error: '', message: 'Measuring the stored track…' });
     try {
       const response = await fetch('/api/audio/analyze', {
         method: 'POST',
@@ -87,14 +91,27 @@ export function TrackAnalysisPanel({
       });
       const body = await response.json() as { report?: MusaixTrackReport; error?: string };
       if (!response.ok || !body.report) throw new Error(body.error || 'Analysis failed.');
-      if (activeTrackIdRef.current !== trackId) return;
+      if (activeTrackIdRef.current !== trackId) {
+        setNotice(current => current?.trackId === trackId ? null : current);
+        return;
+      }
       setLoaded({ trackId, report: body.report });
       onAnalyzed?.();
-      setMessage(body.report.summary.status === 'ready' ? 'Measured metrics and summary are ready.' : 'Measured metrics are ready. The summary was not generated.');
+      setNotice({
+        trackId,
+        error: '',
+        message: body.report.summary.status === 'ready' ? 'Measured metrics and summary are ready.' : 'Measured metrics are ready. The summary was not generated.'
+      });
     } catch (caught) {
-      if (activeTrackIdRef.current !== trackId) return;
-      setError(caught instanceof Error ? caught.message : 'Analysis failed.');
-      setMessage('');
+      if (activeTrackIdRef.current !== trackId) {
+        setNotice(current => current?.trackId === trackId ? null : current);
+        return;
+      }
+      setNotice({
+        trackId,
+        error: caught instanceof Error ? caught.message : 'Analysis failed.',
+        message: ''
+      });
     } finally {
       setBusy(false);
     }
@@ -102,13 +119,24 @@ export function TrackAnalysisPanel({
 
   async function exportReport(format: 'json' | 'markdown') {
     if (!activeTrackId || !report || busy) return;
+    const trackId = activeTrackId;
     setBusy(true);
-    setError('');
+    setNotice({ trackId, error: '', message: '' });
     try {
-      await downloadExport(activeTrackId, format);
-      setMessage(format === 'markdown' ? 'Markdown report downloaded.' : 'JSON report downloaded.');
+      await downloadExport(trackId, format);
+      if (activeTrackIdRef.current !== trackId) return;
+      setNotice({
+        trackId,
+        error: '',
+        message: format === 'markdown' ? 'Markdown report downloaded.' : 'JSON report downloaded.'
+      });
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Unable to export the report.');
+      if (activeTrackIdRef.current !== trackId) return;
+      setNotice({
+        trackId,
+        error: caught instanceof Error ? caught.message : 'Unable to export the report.',
+        message: ''
+      });
     } finally {
       setBusy(false);
     }

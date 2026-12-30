@@ -32,6 +32,14 @@ export function workerApiKey(env: Record<string, string | undefined> = process.e
   return key || null;
 }
 
+export function measurementRejectionMessage(detail: string): string {
+  if (detail.includes('12 minutes')) return 'The audio is longer than 12 minutes.';
+  if (detail.includes('decode') || detail.includes('decodable')) return 'The audio file could not be decoded.';
+  if (detail.includes('memory limit')) return 'The audio file is too large to measure.';
+  if (detail.includes('250 MB')) return 'The audio upload exceeds the 250 MB limit.';
+  return 'The audio file was rejected by the measurement service.';
+}
+
 export const DEFAULT_MEASURE_TIMEOUT_MS = 110_000;
 export const MIN_MEASURE_TIMEOUT_MS = 1_000;
 
@@ -82,7 +90,7 @@ export async function measureAudioFile(
   if (!response.ok) {
     const detail = await response.text().catch(() => '');
     if (response.status === 400 || response.status === 413 || response.status === 415) {
-      throw new AudioApiError(detail.includes('decode') ? 'The audio file could not be decoded.' : 'The audio file was rejected by the measurement service.', response.status);
+      throw new AudioApiError(measurementRejectionMessage(detail), response.status);
     }
     if (response.status === 504) {
       throw new AudioApiError('The audio measurement service ran out of time. No metrics were invented.', 504);

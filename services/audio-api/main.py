@@ -15,13 +15,19 @@ import soundfile
 from fastapi import FastAPI, File, Header, HTTPException, UploadFile, status
 from librosa.util.exceptions import ParameterError
 from pydantic import BaseModel
+from starlette.responses import JSONResponse
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 app = FastAPI(title="Musaix Audio API", version="0.1.0")
 
 UPLOAD_CHUNK_BYTES = 1024 * 1024
 MAX_UPLOAD_BYTES = 250 * 1024 * 1024
+MAX_REQUEST_BYTES = MAX_UPLOAD_BYTES + 2 * 1024 * 1024
 MAX_ANALYSIS_SECONDS = 12 * 60
+MAX_DECODED_BYTES = 768 * 1024 * 1024
 ANALYSIS_TIMEOUT_SECONDS = 110
+UPLOAD_TOO_LARGE = "Audio upload exceeds the 250 MB limit"
+DECODE_TOO_LARGE = "Audio decode exceeds the measurement memory limit"
 ALLOWED_AUDIO_TYPES = {
     "audio/aac",
     "audio/flac",
@@ -75,7 +81,23 @@ class MeasureError(Exception):
         self.detail = detail
 
 
-def measure_uploaded_file(path: str, max_seconds: float) -> dict[str, Any]:
+def reject_unbounded_decode(path: str, max_seconds: float, max_decoded_bytes: int) -> None:
+    try:
+        info = soundfile.info(path)
+    except (RuntimeError, soundfile.LibsndfileError, soundfile.SoundFileError):
+        return
+    if info.samplerate <= 0 or info.channels <= 0 or info.frames < 0:
+        return
+    duration = info.frames / float(info.samplerate)
+    if duration > max_seconds:
+        raise MeasureError(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, "Audio is longer than 12 minutes")
+    window_frames = min(info.frames, int(info.samplerate * (max_seconds + 0.25)) + 1)
+    if window_frames * info.channels * 4 > max_decoded_bytes:
+        raise MeasureError(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, DECODE_TOO_LARGE)
+
+
+def measure_uploaded_file(path: str, max_seconds: float, max_decoded_bytes: int = MAX_DECODED_BYTES) -> dict[str, Any]:
+    reject_unbounded_decode(path, max_seconds, max_decoded_bytes)
     try:
         y, sr = librosa.load(
             path,
@@ -121,9 +143,9 @@ def measure_uploaded_file(path: str, max_seconds: float) -> dict[str, Any]:
     }
 
 
-def _measure_worker(path: str, max_seconds: float, queue: Any) -> None:
+def _measure_worker(path: str, max_seconds: float, max_decoded_bytes: int, queue: Any) -> None:
     try:
-        queue.put({"ok": True, "payload": measure_uploaded_file(path, max_seconds)})
+        queue.put({"ok": True, "payload": measure_uploaded_file(path, max_seconds, max_decoded_bytes)})
     except MeasureError as exc:
         queue.put({"ok": False, "status": exc.status_code, "detail": exc.detail})
     except Exception:
@@ -133,7 +155,7 @@ def _measure_worker(path: str, max_seconds: float, queue: Any) -> None:
 def run_bounded_measurement(path: Path, max_seconds: float, timeout_seconds: float) -> dict[str, Any]:
     context = multiprocessing.get_context("spawn")
     queue: Any = context.Queue()
-    process = context.Process(target=_measure_worker, args=(str(path), max_seconds, queue))
+    process = context.Process(target=_measure_worker, args=(str(path), max_seconds, MAX_DECODED_BYTES, queue))
     process.start()
     process.join(timeout_seconds)
     if process.is_alive():
@@ -174,6 +196,83 @@ def health() -> dict[str, str]:
 
 def worker_credential() -> str:
     return os.environ.get("MUSAIX_AUDIO_API_KEY", "").strip()
+
+
+class AnalyzeGuardMiddleware:
+    """Reject /analyze before FastAPI parses or spools the multipart body."""
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http" or scope.get("method") != "POST" or scope.get("path") != "/analyze":
+            await self.app(scope, receive, send)
+            return
+
+        headers = {
+            key.decode("latin-1").lower(): value.decode("latin-1")
+            for key, value in scope.get("headers", [])
+        }
+        if not worker_credential():
+            await JSONResponse(
+                {"detail": "Audio measurement credential is not configured"},
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )(scope, receive, send)
+            return
+        if not worker_authorized(headers.get("authorization")):
+            await JSONResponse(
+                {"detail": "Audio measurement requires a worker credential"},
+                status_code=status.HTTP_401_UNAUTHORIZED,
+            )(scope, receive, send)
+            return
+
+        raw_length = headers.get("content-length")
+        if raw_length is not None:
+            try:
+                declared = int(raw_length)
+            except ValueError:
+                await JSONResponse(
+                    {"detail": "Audio upload length is invalid"},
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                )(scope, receive, send)
+                return
+            if declared > MAX_REQUEST_BYTES:
+                await JSONResponse(
+                    {"detail": UPLOAD_TOO_LARGE},
+                    status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+                )(scope, receive, send)
+                return
+
+        received = 0
+        response_started = False
+
+        async def limited_receive() -> Message:
+            nonlocal received
+            message = await receive()
+            if message["type"] == "http.request":
+                received += len(message.get("body") or b"")
+                if received > MAX_REQUEST_BYTES:
+                    raise HTTPException(
+                        status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+                        detail=UPLOAD_TOO_LARGE,
+                    )
+            return message
+
+        async def send_wrapper(message: Message) -> None:
+            nonlocal response_started
+            if message["type"] == "http.response.start":
+                response_started = True
+            await send(message)
+
+        try:
+            await self.app(scope, limited_receive, send_wrapper)
+        except HTTPException as exc:
+            if response_started:
+                raise
+            await JSONResponse({"detail": exc.detail}, status_code=exc.status_code)(scope, receive, send)
+
+
+app.add_middleware(AnalyzeGuardMiddleware)
 
 
 def worker_authorized(authorization: str | None) -> bool:
@@ -221,7 +320,7 @@ async def analyze_audio(
                 if uploaded_bytes > MAX_UPLOAD_BYTES:
                     raise HTTPException(
                         status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
-                        detail="Audio upload exceeds the 250 MB limit",
+                        detail=UPLOAD_TOO_LARGE,
                     )
                 tmp.write(chunk)
 

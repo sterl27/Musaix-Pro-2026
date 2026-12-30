@@ -112,6 +112,27 @@ def test_analyze_stops_measurement_when_the_worker_deadline_expires(monkeypatch:
     assert response.status_code == 504
 
 
+def test_analyze_rejects_a_decode_that_exceeds_the_memory_limit(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("main.MAX_DECODED_BYTES", 16)
+    response = client.post(
+        "/analyze",
+        files={"file": ("tone.wav", _sine_wav(), "audio/wav")},
+        headers=AUTH,
+    )
+    assert response.status_code == 413
+    assert "memory limit" in response.json()["detail"]
+
+
+def test_analyze_rejects_an_oversized_content_length_before_reading_the_body(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("main.MAX_REQUEST_BYTES", 32)
+    response = client.post(
+        "/analyze",
+        files={"file": ("tone.wav", _sine_wav(), "audio/wav")},
+        headers=AUTH,
+    )
+    assert response.status_code == 413
+
+
 def test_analyze_rejects_audio_longer_than_the_duration_limit(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("main.MAX_ANALYSIS_SECONDS", 0.4)
     response = client.post(

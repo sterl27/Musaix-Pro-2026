@@ -43,7 +43,7 @@ Returns service health.
 
 ### `POST /analyze`
 
-Accepts an audio file and returns extracted metrics. `MUSAIX_AUDIO_API_KEY` must be set, and the request must send `Authorization: Bearer <key>`. Missing configuration returns 503. A missing or wrong credential returns 401. Files longer than 12 minutes are rejected after a bounded decode. Measurement runs in a separate process and is stopped after 110 seconds.
+Accepts an audio file and returns extracted metrics. `MUSAIX_AUDIO_API_KEY` must be set, and the request must send `Authorization: Bearer <key>`. Missing configuration returns 503. A missing or wrong credential returns 401 before the upload body is parsed. Requests larger than 250 MB are rejected from the declared length or while the body is read. Files longer than 12 minutes, and files whose native decode would exceed the memory limit, are rejected before feature extraction. Measurement runs in a separate process and is stopped after 110 seconds.
 
 Response:
 

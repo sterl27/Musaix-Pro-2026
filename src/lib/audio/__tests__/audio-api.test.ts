@@ -58,6 +58,18 @@ describe('audio API client', () => {
     expect((sent.body.get('file') as Blob).type).toBe('audio/wav');
   });
 
+  it('keeps the duration and decode rejection messages from the worker', async () => {
+    await expect(measureAudioFile(new Blob(['wav']), 'tone.wav', {
+      url: 'http://audio.test',
+      fetchImpl: vi.fn().mockResolvedValue(new Response(JSON.stringify({ detail: 'Audio is longer than 12 minutes' }), { status: 413 }))
+    })).rejects.toThrow(/longer than 12 minutes/);
+
+    await expect(measureAudioFile(new Blob(['wav']), 'tone.wav', {
+      url: 'http://audio.test',
+      fetchImpl: vi.fn().mockResolvedValue(new Response(JSON.stringify({ detail: 'Audio file contains no decodable samples' }), { status: 400 }))
+    })).rejects.toThrow(/could not be decoded/);
+  });
+
   it('does not invent metrics when the worker fails or returns junk', async () => {
     await expect(measureAudioFile(new Blob(['wav']), 'tone.wav', {
       url: 'http://audio.test',
