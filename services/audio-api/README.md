@@ -45,7 +45,7 @@ Returns service health.
 
 Accepts an audio file and returns extracted metrics.
 
-Planned response:
+Response:
 
 ```json
 {
@@ -54,10 +54,12 @@ Planned response:
   "duration_seconds": 183.2,
   "metrics": {
     "rms_mean": 0.12,
+    "rms_max": 0.4,
     "zero_crossing_rate_mean": 0.04,
     "spectral_centroid_mean": 2210.4,
     "spectral_rolloff_mean": 8240.1,
-    "tempo_bpm": 94.0
+    "tempo_bpm": 94.0,
+    "chroma_mean": [0.1, 0.2, 0.1, 0.1, 0.9, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1]
   }
 }
 ```

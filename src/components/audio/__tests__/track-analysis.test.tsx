@@ -1,0 +1,70 @@
+import { describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { TrackAnalysisPanel } from '../track-analysis';
+import type { MusaixTrack } from '@/types/musaix-supabase';
+
+const track = {
+  id: 'track-1',
+  user_id: 'user-1',
+  project_id: null,
+  title: 'Night sketch',
+  artist: null,
+  source_type: 'upload',
+  audio_path: 'user-1/track-1.wav',
+  waveform_path: null,
+  cover_path: null,
+  duration_sec: null,
+  tempo_bpm: null,
+  estimated_key: null,
+  status: 'uploaded',
+  metadata: {},
+  created_at: '2026-12-30T00:00:00Z',
+  updated_at: '2026-12-30T00:00:00Z'
+} as MusaixTrack;
+
+describe('track analysis panel', () => {
+  it('asks a signed-out user to sign in and save a track', () => {
+    render(<TrackAnalysisPanel signedIn={false} tracks={[]} activeTrackId={null} onActiveTrackId={() => {}} />);
+    expect(screen.getByRole('heading', { name: 'Track analysis' })).toBeInTheDocument();
+    expect(screen.getByText(/Sign in, save a track/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Analyze track' })).not.toBeInTheDocument();
+  });
+
+  it('shows measured metrics from the API and does not treat a missing summary as a result', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo) => {
+      const url = String(input);
+      if (url.includes('/api/audio/reports')) return new Response(JSON.stringify({ report: null }), { status: 200 });
+      return new Response(JSON.stringify({
+        report: {
+          id: 'report-1',
+          trackId: 'track-1',
+          title: 'Night sketch',
+          createdAt: '2026-12-30T00:00:00Z',
+          measurement: {
+            filename: 'Night sketch.wav',
+            sample_rate: 22050,
+            duration_seconds: 1.1,
+            metrics: {
+              rms_mean: 0.2,
+              rms_max: 0.4,
+              zero_crossing_rate_mean: 0.05,
+              spectral_centroid_mean: 1000,
+              spectral_rolloff_mean: 2000,
+              tempo_bpm: 120,
+              chroma_mean: [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+            }
+          },
+          summary: { status: 'unavailable', reason: 'No model key is configured. Metrics are real; a summary was not generated.' }
+        }
+      }), { status: 200 });
+    }));
+
+    render(<TrackAnalysisPanel signedIn tracks={[track]} activeTrackId="track-1" onActiveTrackId={() => {}} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Analyze track' }));
+    expect(await screen.findByText('BPM, measured')).toBeInTheDocument();
+    expect(screen.getByText('120')).toBeInTheDocument();
+    expect(screen.getByText(/No model key is configured/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Export JSON' })).toBeEnabled();
+    vi.unstubAllGlobals();
+  });
+});

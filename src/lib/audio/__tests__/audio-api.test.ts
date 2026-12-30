@@ -1,0 +1,58 @@
+import { describe, expect, it, vi } from 'vitest';
+import { AudioApiError, audioApiUrl, measureAudioFile } from '../audio-api';
+
+const measurement = {
+  filename: 'tone.wav',
+  sample_rate: 22050,
+  duration_seconds: 1,
+  metrics: {
+    rms_mean: 0.2,
+    rms_max: 0.4,
+    zero_crossing_rate_mean: 0.05,
+    spectral_centroid_mean: 1000,
+    spectral_rolloff_mean: 2000,
+    tempo_bpm: 120,
+    chroma_mean: [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+  }
+};
+
+describe('audio API client', () => {
+  it('uses the configured worker URL and refuses a missing production URL', () => {
+    expect(audioApiUrl({ MUSAIX_AUDIO_API_URL: 'https://audio.example/' })).toBe('https://audio.example');
+    expect(audioApiUrl({ NODE_ENV: 'development' })).toBe('http://127.0.0.1:8080');
+    expect(audioApiUrl({ NODE_ENV: 'production' })).toBeNull();
+  });
+
+  it('returns validated measurements from the worker', async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(new Response(JSON.stringify(measurement), { status: 200 }));
+    const result = await measureAudioFile(new Blob(['wav']), 'tone.wav', { url: 'http://audio.test', fetchImpl });
+    expect(result.metrics.tempo_bpm).toBe(120);
+    expect(fetchImpl).toHaveBeenCalledWith('http://audio.test/analyze', expect.objectContaining({ method: 'POST' }));
+    const sent = fetchImpl.mock.calls[0]?.[1] as { body: FormData };
+    const uploaded = sent.body.get('file');
+    expect(uploaded).toBeInstanceOf(Blob);
+    expect((uploaded as Blob).type).toBe('audio/wav');
+  });
+
+  it('labels an untyped stored download as WAV before measuring', async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(new Response(JSON.stringify(measurement), { status: 200 }));
+    await measureAudioFile(new Blob(['RIFFWAVE'], { type: 'application/octet-stream' }), 'tone.wav', {
+      url: 'http://audio.test',
+      fetchImpl
+    });
+    const sent = fetchImpl.mock.calls[0]?.[1] as { body: FormData };
+    expect((sent.body.get('file') as Blob).type).toBe('audio/wav');
+  });
+
+  it('does not invent metrics when the worker fails or returns junk', async () => {
+    await expect(measureAudioFile(new Blob(['wav']), 'tone.wav', {
+      url: 'http://audio.test',
+      fetchImpl: vi.fn().mockResolvedValue(new Response('nope', { status: 500 }))
+    })).rejects.toBeInstanceOf(AudioApiError);
+
+    await expect(measureAudioFile(new Blob(['wav']), 'tone.wav', {
+      url: 'http://audio.test',
+      fetchImpl: vi.fn().mockResolvedValue(new Response(JSON.stringify({ filename: 'tone.wav' }), { status: 200 }))
+    })).rejects.toThrow(/unexpected shape/);
+  });
+});

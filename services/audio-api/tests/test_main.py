@@ -47,6 +47,14 @@ def test_analyze_rejects_non_audio_media_type() -> None:
     assert response.status_code == 415
 
 
+def test_analyze_accepts_stored_wav_with_generic_media_type() -> None:
+    response = client.post(
+        "/analyze", files={"file": ("tone.wav", _sine_wav(), "application/octet-stream")}
+    )
+    assert response.status_code == 200
+    assert response.json()["duration_seconds"] > 0.9
+
+
 def test_analyze_rejects_undecodable_audio() -> None:
     response = client.post(
         "/analyze", files={"file": ("fake.wav", b"not really audio" * 64, "audio/wav")}

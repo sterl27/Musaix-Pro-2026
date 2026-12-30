@@ -29,6 +29,29 @@ ALLOWED_AUDIO_TYPES = {
     "audio/x-m4a",
     "audio/x-wav",
 }
+GENERIC_UPLOAD_TYPES = {"", "application/octet-stream", "binary/octet-stream"}
+SUFFIX_AUDIO_TYPES = {
+    ".aac": "audio/aac",
+    ".flac": "audio/flac",
+    ".m4a": "audio/mp4",
+    ".mp3": "audio/mpeg",
+    ".mp4": "audio/mp4",
+    ".oga": "audio/ogg",
+    ".ogg": "audio/ogg",
+    ".opus": "audio/opus",
+    ".wav": "audio/wav",
+    ".webm": "audio/webm",
+}
+
+
+def upload_media_type_allowed(content_type: str | None, filename: str | None) -> bool:
+    media_type = (content_type or "").split(";", 1)[0].strip().lower()
+    if media_type in ALLOWED_AUDIO_TYPES:
+        return True
+    if media_type in GENERIC_UPLOAD_TYPES:
+        suffix = Path(filename or "").suffix.lower()
+        return SUFFIX_AUDIO_TYPES.get(suffix) in ALLOWED_AUDIO_TYPES
+    return False
 
 
 class AnalysisResponse(BaseModel):
@@ -45,7 +68,7 @@ def health() -> dict[str, str]:
 
 @app.post("/analyze", response_model=AnalysisResponse)
 async def analyze_audio(file: UploadFile = File(...)) -> AnalysisResponse:
-    if file.content_type and file.content_type not in ALLOWED_AUDIO_TYPES:
+    if not upload_media_type_allowed(file.content_type, file.filename):
         raise HTTPException(
             status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
             detail="Unsupported audio media type",

@@ -1,0 +1,166 @@
+// @vitest-environment node
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const mocks = vi.hoisted(() => ({
+  signedInAudioUser: vi.fn()
+}));
+
+vi.mock('@/lib/audio/analysis-session', async () => {
+  const actual = await vi.importActual<typeof import('@/lib/audio/analysis-session')>('@/lib/audio/analysis-session');
+  return { ...actual, signedInAudioUser: mocks.signedInAudioUser };
+});
+
+import { POST as analyze } from '@/app/api/audio/analyze/route';
+import { GET as reports } from '@/app/api/audio/reports/route';
+import { GET as exportReport } from '@/app/api/audio/export/route';
+
+const measurement = {
+  filename: 'tone.wav',
+  sample_rate: 22050,
+  duration_seconds: 1.1,
+  metrics: {
+    rms_mean: 0.2,
+    rms_max: 0.4,
+    zero_crossing_rate_mean: 0.05,
+    spectral_centroid_mean: 1000,
+    spectral_rolloff_mean: 2000,
+    tempo_bpm: 120,
+    chroma_mean: [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+  }
+};
+
+function clientFor(track: Record<string, unknown> | null, report: Record<string, unknown> | null = null) {
+  const download = vi.fn(async () => ({ data: new Blob(['RIFFWAVE']), error: null }));
+  const insertReport = vi.fn(() => ({
+    select: () => ({
+      single: async () => ({
+        data: {
+          id: 'report-1',
+          user_id: 'user-1',
+          track_id: 'track-1',
+          report_version: '1.0.0',
+          skill: 'musaix-librosa-core-loop',
+          summary: { status: 'unavailable', reason: 'No model key is configured. Metrics are real; a summary was not generated.' },
+          raw_report: measurement,
+          created_at: '2026-12-30T00:00:00Z'
+        },
+        error: null
+      })
+    })
+  }));
+  const update = vi.fn(() => ({ eq: () => ({ eq: async () => ({ error: null }) }) }));
+  const maybeSingle = vi.fn(async () => ({ data: track, error: null }));
+  const reportMaybe = vi.fn(async () => ({ data: report, error: null }));
+  const from = vi.fn((table: string) => {
+    if (table === 'musaix_tracks') {
+      return {
+        select: () => ({ eq: () => ({ eq: () => ({ maybeSingle }) }) }),
+        update
+      };
+    }
+    if (table === 'musaix_audio_reports') {
+      return {
+        insert: insertReport,
+        select: () => ({ eq: () => ({ eq: () => ({ order: () => ({ limit: () => ({ maybeSingle: reportMaybe }) }) }) }) })
+      };
+    }
+    return { insert: vi.fn(async () => ({ error: null })) };
+  });
+  return {
+    client: { from, storage: { from: () => ({ download }) } },
+    download,
+    insertReport,
+    update
+  };
+}
+
+describe('audio analysis routes', () => {
+  const originalGateway = process.env.AI_GATEWAY_API_KEY;
+  const originalGemini = process.env.GOOGLE_GENERATIVE_AI_API_KEY;
+  const originalOpenAi = process.env.OPENAI_API_KEY;
+  const originalAudio = process.env.MUSAIX_AUDIO_API_URL;
+
+  beforeEach(() => {
+    mocks.signedInAudioUser.mockReset();
+    delete process.env.AI_GATEWAY_API_KEY;
+    delete process.env.GOOGLE_GENERATIVE_AI_API_KEY;
+    delete process.env.OPENAI_API_KEY;
+    process.env.MUSAIX_AUDIO_API_URL = 'http://audio.test';
+    vi.stubGlobal('fetch', vi.fn());
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    if (originalGateway === undefined) delete process.env.AI_GATEWAY_API_KEY; else process.env.AI_GATEWAY_API_KEY = originalGateway;
+    if (originalGemini === undefined) delete process.env.GOOGLE_GENERATIVE_AI_API_KEY; else process.env.GOOGLE_GENERATIVE_AI_API_KEY = originalGemini;
+    if (originalOpenAi === undefined) delete process.env.OPENAI_API_KEY; else process.env.OPENAI_API_KEY = originalOpenAi;
+    if (originalAudio === undefined) delete process.env.MUSAIX_AUDIO_API_URL; else process.env.MUSAIX_AUDIO_API_URL = originalAudio;
+  });
+
+  it('rejects unsigned analysis before reading a track', async () => {
+    mocks.signedInAudioUser.mockResolvedValue(null);
+    const response = await analyze(new Request('https://sterlai.com/api/audio/analyze', { method: 'POST', body: JSON.stringify({ trackId: 'track-1' }) }));
+    expect(response.status).toBe(401);
+    expect(await response.json()).toEqual({ error: 'Sign in required.' });
+  });
+
+  it('measures a stored track and does not invent a summary when no model key is set', async () => {
+    const fake = clientFor({ id: 'track-1', user_id: 'user-1', title: 'Night sketch', audio_path: 'user-1/track-1.wav' });
+    mocks.signedInAudioUser.mockResolvedValue({ client: fake.client, user: { id: 'user-1' } });
+    vi.mocked(fetch).mockResolvedValue(new Response(JSON.stringify(measurement), { status: 200 }));
+
+    const response = await analyze(new Request('https://sterlai.com/api/audio/analyze', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ trackId: 'track-1' })
+    }));
+    const body = await response.json() as { report: { measurement: typeof measurement; summary: { status: string } } };
+    expect(response.status).toBe(200);
+    expect(body.report.measurement.metrics.tempo_bpm).toBe(120);
+    expect(body.report.summary.status).toBe('unavailable');
+    expect(fake.download).toHaveBeenCalledWith('user-1/track-1.wav');
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('refuses another user track and a path outside the owner folder', async () => {
+    mocks.signedInAudioUser.mockResolvedValue({ client: clientFor(null).client, user: { id: 'user-1' } });
+    const missing = await analyze(new Request('https://sterlai.com/api/audio/analyze', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ trackId: 'track-9' })
+    }));
+    expect(missing.status).toBe(404);
+
+    const stolen = clientFor({ id: 'track-1', user_id: 'user-1', title: 'Night sketch', audio_path: 'user-2/track-1.wav' });
+    mocks.signedInAudioUser.mockResolvedValue({ client: stolen.client, user: { id: 'user-1' } });
+    const forbidden = await analyze(new Request('https://sterlai.com/api/audio/analyze', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ trackId: 'track-1' })
+    }));
+    expect(forbidden.status).toBe(403);
+    expect(stolen.download).not.toHaveBeenCalled();
+  });
+
+  it('loads a saved report and exports it', async () => {
+    const row = {
+      id: 'report-1',
+      user_id: 'user-1',
+      track_id: 'track-1',
+      raw_report: measurement,
+      summary: { status: 'unavailable', reason: 'No model key is configured. Metrics are real; a summary was not generated.' },
+      created_at: '2026-12-30T00:00:00Z'
+    };
+    const fake = clientFor({ id: 'track-1', user_id: 'user-1', title: 'Night sketch', audio_path: 'user-1/track-1.wav' }, row);
+    mocks.signedInAudioUser.mockResolvedValue({ client: fake.client, user: { id: 'user-1' } });
+
+    const loaded = await reports(new Request('https://sterlai.com/api/audio/reports?trackId=track-1'));
+    expect(loaded.status).toBe(200);
+    expect((await loaded.json() as { report: { id: string } }).report.id).toBe('report-1');
+
+    const exported = await exportReport(new Request('https://sterlai.com/api/audio/export?trackId=track-1&format=markdown'));
+    expect(exported.status).toBe(200);
+    expect(exported.headers.get('content-disposition')).toContain('musaix-track-report-track-1.md');
+    expect(await exported.text()).toContain('Tempo: 120 BPM');
+  });
+});
