@@ -2,7 +2,7 @@ import { AUDIO_BUCKET, MAX_ANALYSIS_BYTES, ownedAudioPath } from '@/lib/audio/an
 import { signedInAudioUser, unauthorized } from '@/lib/audio/analysis-session';
 import { saveTrackReport, updateTrackReportSummary } from '@/lib/audio/analysis-store';
 import { summarizeMeasurement } from '@/lib/audio/analysis-summary';
-import { AudioApiError, measureAudioFile } from '@/lib/audio/audio-api';
+import { AudioApiError, MIN_MEASURE_TIMEOUT_MS, measureAudioFile } from '@/lib/audio/audio-api';
 import type { MusaixTrack } from '@/types/musaix-supabase';
 
 export const runtime = 'nodejs';
@@ -16,7 +16,7 @@ function jsonError(message: string, status: number) {
   return Response.json({ error: message }, { status });
 }
 
-function remainingSummaryMs(startedAt: number): number {
+function remainingAfterSaveBufferMs(startedAt: number): number {
   return ROUTE_BUDGET_MS - (Date.now() - startedAt) - SAVE_BUFFER_MS;
 }
 
@@ -51,9 +51,14 @@ export async function POST(request: Request) {
 
   const filename = track.audio_path.endsWith('.mp3') ? `${track.title || 'track'}.mp3` : `${track.title || 'track'}.wav`;
 
+  const measureTimeoutMs = remainingAfterSaveBufferMs(startedAt);
+  if (measureTimeoutMs < MIN_MEASURE_TIMEOUT_MS) {
+    return jsonError('Analysis ran out of time before measurement could start. No metrics were invented.', 504);
+  }
+
   let measured = false;
   try {
-    const measurement = await measureAudioFile(download.data, filename);
+    const measurement = await measureAudioFile(download.data, filename, { timeoutMs: measureTimeoutMs });
     measured = true;
     const saved = await saveTrackReport(session.client, {
       userId: session.user.id,
@@ -66,7 +71,7 @@ export async function POST(request: Request) {
       }
     });
 
-    const summary = await summarizeMeasurement(measurement, track.title, process.env, remainingSummaryMs(startedAt));
+    const summary = await summarizeMeasurement(measurement, track.title, process.env, remainingAfterSaveBufferMs(startedAt));
     try {
       const report = await updateTrackReportSummary(session.client, {
         userId: session.user.id,

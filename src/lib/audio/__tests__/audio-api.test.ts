@@ -55,4 +55,26 @@ describe('audio API client', () => {
       fetchImpl: vi.fn().mockResolvedValue(new Response(JSON.stringify({ filename: 'tone.wav' }), { status: 200 }))
     })).rejects.toThrow(/unexpected shape/);
   });
+
+  it('does not start measurement when the request has no time left', async () => {
+    const fetchImpl = vi.fn();
+    await expect(measureAudioFile(new Blob(['wav']), 'tone.wav', {
+      url: 'http://audio.test',
+      fetchImpl,
+      timeoutMs: 200
+    })).rejects.toThrow(/ran out of time before measurement/);
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it('caps a measurement timeout to the remaining request time', async () => {
+    const timeoutSpy = vi.spyOn(AbortSignal, 'timeout');
+    const fetchImpl = vi.fn().mockResolvedValue(new Response(JSON.stringify(measurement), { status: 200 }));
+    await measureAudioFile(new Blob(['wav']), 'tone.wav', {
+      url: 'http://audio.test',
+      fetchImpl,
+      timeoutMs: 72_000
+    });
+    expect(timeoutSpy).toHaveBeenCalledWith(72_000);
+    timeoutSpy.mockRestore();
+  });
 });

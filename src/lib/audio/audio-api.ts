@@ -22,14 +22,25 @@ function measurementContentType(filename: string, blobType: string): string {
   return blobType;
 }
 
+export const DEFAULT_MEASURE_TIMEOUT_MS = 110_000;
+export const MIN_MEASURE_TIMEOUT_MS = 1_000;
+
+export function measurementTimeoutMs(timeoutMs?: number): number {
+  if (timeoutMs === undefined) return DEFAULT_MEASURE_TIMEOUT_MS;
+  return Math.max(1, Math.min(DEFAULT_MEASURE_TIMEOUT_MS, Math.floor(timeoutMs)));
+}
+
 export async function measureAudioFile(
   file: Blob,
   filename: string,
-  options: { url?: string | null; fetchImpl?: typeof fetch } = {}
+  options: { url?: string | null; fetchImpl?: typeof fetch; timeoutMs?: number } = {}
 ): Promise<MusaixAnalysisMeasurement> {
   const url = options.url === undefined ? audioApiUrl() : options.url;
   if (!url) {
     throw new AudioApiError('Audio measurement is not configured. Set MUSAIX_AUDIO_API_URL to the Python audio service.');
+  }
+  if (options.timeoutMs !== undefined && options.timeoutMs < MIN_MEASURE_TIMEOUT_MS) {
+    throw new AudioApiError('The request ran out of time before measurement could start. No metrics were invented.', 504);
   }
 
   // Storage downloads often arrive untyped or as application/octet-stream.
@@ -43,7 +54,7 @@ export async function measureAudioFile(
     response = await (options.fetchImpl ?? fetch)(`${url}/analyze`, {
       method: 'POST',
       body,
-      signal: AbortSignal.timeout(110_000)
+      signal: AbortSignal.timeout(measurementTimeoutMs(options.timeoutMs))
     });
   } catch {
     throw new AudioApiError('The audio measurement service did not answer. No metrics were invented.');

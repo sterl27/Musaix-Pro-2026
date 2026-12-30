@@ -99,6 +99,7 @@ describe('audio analysis routes', () => {
   });
 
   afterEach(() => {
+    vi.restoreAllMocks();
     vi.unstubAllGlobals();
     if (originalGateway === undefined) delete process.env.AI_GATEWAY_API_KEY; else process.env.AI_GATEWAY_API_KEY = originalGateway;
     if (originalGemini === undefined) delete process.env.GOOGLE_GENERATIVE_AI_API_KEY; else process.env.GOOGLE_GENERATIVE_AI_API_KEY = originalGemini;
@@ -185,6 +186,56 @@ describe('audio analysis routes', () => {
     expect(order).toEqual(['measure', 'insert', 'summary']);
     expect(body.report.summary.status).toBe('ready');
     expect(body.report.summary.text?.headline).toBe('Steady click');
+  });
+
+  it('does not let a long measurement consume the save window', async () => {
+    let now = 1_000_000;
+    const dateSpy = vi.spyOn(Date, 'now').mockImplementation(() => now);
+    const timeoutSpy = vi.spyOn(AbortSignal, 'timeout');
+    const fake = clientFor({ id: 'track-1', user_id: 'user-1', title: 'Night sketch', audio_path: 'user-1/track-1.wav' });
+    fake.download.mockImplementation(async () => {
+      now += 40_000;
+      return { data: new Blob(['RIFFWAVE']), error: null };
+    });
+    mocks.signedInAudioUser.mockResolvedValue({ client: fake.client, user: { id: 'user-1' } });
+    vi.mocked(fetch).mockResolvedValue(new Response(JSON.stringify(measurement), { status: 200 }));
+
+    const response = await analyze(new Request('https://sterlai.com/api/audio/analyze', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ trackId: 'track-1' })
+    }));
+    expect(response.status).toBe(200);
+    expect(timeoutSpy).toHaveBeenCalledWith(72_000);
+    expect(timeoutSpy).not.toHaveBeenCalledWith(110_000);
+    expect(fake.insertReport).toHaveBeenCalledTimes(1);
+    dateSpy.mockRestore();
+    timeoutSpy.mockRestore();
+  });
+
+  it('fails before measurement when too little time remains to save a report', async () => {
+    let now = 1_000_000;
+    const dateSpy = vi.spyOn(Date, 'now').mockImplementation(() => now);
+    const fake = clientFor({ id: 'track-1', user_id: 'user-1', title: 'Night sketch', audio_path: 'user-1/track-1.wav' });
+    fake.download.mockImplementation(async () => {
+      now += 112_000;
+      return { data: new Blob(['RIFFWAVE']), error: null };
+    });
+    mocks.signedInAudioUser.mockResolvedValue({ client: fake.client, user: { id: 'user-1' } });
+    vi.mocked(fetch).mockResolvedValue(new Response(JSON.stringify(measurement), { status: 200 }));
+
+    const response = await analyze(new Request('https://sterlai.com/api/audio/analyze', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ trackId: 'track-1' })
+    }));
+    const body = await response.json() as { error?: string; report?: unknown };
+    expect(response.status).toBe(504);
+    expect(body.error).toMatch(/No metrics were invented/);
+    expect(body.report).toBeUndefined();
+    expect(fetch).not.toHaveBeenCalled();
+    expect(fake.insertReport).not.toHaveBeenCalled();
+    dateSpy.mockRestore();
   });
 
   it('refuses another user track and a path outside the owner folder', async () => {
