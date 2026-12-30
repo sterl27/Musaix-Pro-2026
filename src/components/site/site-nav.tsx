@@ -130,7 +130,7 @@ export function SiteNav() {
           </SheetTrigger>
           <SheetContent side="left" className="bc-sheet flex h-full w-full max-w-full flex-col overflow-hidden border-border sm:max-w-sm">
             <SheetHeader className="shrink-0 pr-8 text-left">
-              <SheetTitle>Musaix Pro</SheetTitle>
+              <SheetTitle>MUSAIX Pro</SheetTitle>
               <SheetDescription>Every room, one menu.</SheetDescription>
             </SheetHeader>
             <nav aria-label="Mobile workspace" className="mt-6 flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto overscroll-contain pb-6">

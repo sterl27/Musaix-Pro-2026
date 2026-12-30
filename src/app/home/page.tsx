@@ -119,7 +119,7 @@ export default function HomePage() {
             AI is the instrument, never the hand.
           </h1>
           <p className="mt-4 max-w-xl text-base leading-relaxed text-muted-foreground md:mt-5 md:text-lg md:leading-7">
-            Musaix Pro keeps the artist in the chair. Studio, Audio, Canvas, Research, and Visualizer are open.
+            MUSAIX Pro keeps the artist in the chair. Studio, Audio, Canvas, Research, and Visualizer are open.
           </p>
           <div className="mt-8 flex flex-col gap-3 sm:flex-row">
             <Button asChild size="lg" className="bc-primary-cta w-full font-black uppercase tracking-widest sm:w-auto">

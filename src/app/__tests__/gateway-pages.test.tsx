@@ -14,7 +14,7 @@ describe('gateway pages', () => {
     expect(screen.getAllByRole('link', { name: 'Get early access' }).length).toBeGreaterThan(0);
     expect(screen.getAllByRole('link', { name: 'Get early access' })[0]).toHaveAttribute('href', '/sign-up?next=/brief');
     expect(screen.getByRole('link', { name: 'Start your brief' })).toHaveAttribute('href', '/sign-up?next=/brief');
-    expect(screen.getByRole('link', { name: 'The loop' })).toHaveAttribute('href', '/investors#loop');
+    expect(screen.getByRole('navigation', { name: 'Footer' }).querySelector('a[href="/privacy"]')).not.toBeNull();
     expect(screen.queryByText(/audioweaver cockpit is live/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/trusted by|testimonial|as seen in/i)).not.toBeInTheDocument();
   });
@@ -22,14 +22,14 @@ describe('gateway pages', () => {
   it('serves the investor landing from /investors', () => {
     render(<Investors />);
     expect(screen.getByRole('heading', { name: /The brief comes first/i })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'The loop' })).toHaveAttribute('href', '/investors#loop');
+    expect(screen.getByRole('navigation', { name: 'Footer' }).querySelector('a[href="/privacy"]')).not.toBeNull();
     expect(screen.queryByRole('link', { name: 'Enter Studio' })).not.toBeInTheDocument();
   });
 
   it('keeps the cockpit status card on its own route', () => {
     render(<Cockpit />);
     expect(screen.getByRole('heading', { name: /Audioweaver cockpit is live/i })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Back to Musaix Pro' })).toHaveAttribute('href', '/');
+    expect(screen.getByRole('link', { name: 'Back to MUSAIX Pro' })).toHaveAttribute('href', '/');
     expect(screen.getByRole('link', { name: 'Open Audio' })).toHaveAttribute('href', '/audio');
   });
 });

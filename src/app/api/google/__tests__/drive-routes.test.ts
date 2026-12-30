@@ -53,7 +53,7 @@ describe('Google Drive routes', () => {
   it('says Drive is not set up when the OAuth settings are missing', async () => {
     vi.stubEnv('GOOGLE_OAUTH_CLIENT_ID', '');
     const response = await connect(new Request('https://sterlai.com/api/google/drive/connect'));
-    expect(response.status).toBe(503);
+    expect(response.headers.get('location')).toBe('https://sterlai.com/studio?drive=unavailable');
   });
 
   it('sends a signed-out visitor to sign in', async () => {
@@ -81,7 +81,7 @@ describe('Google Drive routes', () => {
   it('will not start a second connection over an existing one', async () => {
     store.hasDriveLink.mockResolvedValue(true);
     const response = await connect(new Request('https://sterlai.com/api/google/drive/connect'));
-    expect(response.status).toBe(409);
+    expect(response.headers.get('location')).toBe('https://sterlai.com/studio?drive=already');
   });
 
   it('refuses a callback whose state does not match, before any token exchange', async () => {

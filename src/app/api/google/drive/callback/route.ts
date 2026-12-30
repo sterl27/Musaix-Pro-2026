@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { originFromRequest } from '@/lib/auth/origin';
 import { exchangeDriveCode, revokeDriveToken } from '@/lib/google/drive';
 import { DriveLinkExistsError, hasDriveLink, saveDriveLink } from '@/lib/google/drive-store';
 import { driveOAuthConfig } from '@/lib/google/env';
@@ -9,8 +10,8 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 function finish(request: Request, outcome: 'connected' | 'denied' | 'error') {
-  const response = NextResponse.redirect(new URL(`${DRIVE_RETURN_PATH}?drive=${outcome}`, request.url));
-  response.cookies.set(OAUTH_STATE_COOKIE, '', { httpOnly: true, secure: true, sameSite: 'lax', path: '/api/google/drive', maxAge: 0 });
+  const response = NextResponse.redirect(new URL(`${DRIVE_RETURN_PATH}?drive=${outcome}`, originFromRequest(request)));
+  response.cookies.set(OAUTH_STATE_COOKIE, '', { httpOnly: true, secure: originFromRequest(request).startsWith('https://'), sameSite: 'lax', path: '/api/google/drive', maxAge: 0 });
   return response;
 }
 

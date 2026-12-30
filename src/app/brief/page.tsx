@@ -6,7 +6,7 @@ import { INTAKE_COLUMNS, type IntakeRow } from '@/lib/intake/fields';
 import { createClient } from '@/lib/supabase/server';
 import { supabaseEnv } from '@/lib/supabase/env';
 
-export const metadata: Metadata = { title: 'Module One' };
+export const metadata: Metadata = { title: 'Module One', description: 'Module One is your creative brief. You write it. Nothing generates it.', robots: { index: false, follow: false } };
 export const dynamic = 'force-dynamic';
 
 export default async function BriefPage() {

@@ -19,17 +19,17 @@ const description = 'Artist-first music production. You write the creative brief
 
 export const metadata: Metadata = {
   metadataBase: new URL('https://sterlai.com'),
-  title: { default: 'Musaix Pro', template: '%s · Musaix Pro' },
+  title: { default: 'MUSAIX Pro', template: '%s · MUSAIX Pro' },
   description,
   openGraph: {
-    title: 'Musaix Pro',
+    title: 'MUSAIX Pro',
     description,
-    siteName: 'Musaix Pro',
+    siteName: 'MUSAIX Pro',
     type: 'website'
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Musaix Pro',
+    title: 'MUSAIX Pro',
     description
   }
 };

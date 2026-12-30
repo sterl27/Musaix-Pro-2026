@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { originFromRequest } from '@/lib/auth/origin';
 import { buildDriveAuthUrl } from '@/lib/google/drive';
 import { hasDriveLink } from '@/lib/google/drive-store';
 import { driveOAuthConfig } from '@/lib/google/env';
@@ -12,34 +13,34 @@ export const dynamic = 'force-dynamic';
 export async function GET(request: Request) {
   const config = driveOAuthConfig();
   if (!config) {
-    return NextResponse.json({ error: 'Google Drive is not set up for this app yet.' }, { status: 503 });
+    return NextResponse.redirect(new URL('/studio?drive=unavailable', originFromRequest(request)));
   }
 
   // Google always returns to the configured callback host, and the state cookie
   // only lives on one host, so the flow has to start there.
   const callbackOrigin = new URL(config.redirectUri).origin;
-  if (new URL(request.url).origin !== callbackOrigin) {
+  if (originFromRequest(request) !== callbackOrigin) {
     return NextResponse.redirect(new URL('/api/google/drive/connect', callbackOrigin));
   }
 
   const user = await signedInUser();
   if (!user) {
-    return NextResponse.redirect(new URL('/sign-in?next=/studio', request.url));
+    return NextResponse.redirect(new URL('/sign-in?next=/studio', callbackOrigin));
   }
 
   try {
     if (await hasDriveLink(user)) {
-      return NextResponse.json({ error: 'Google Drive is already connected. Disconnect it first to connect another account.' }, { status: 409 });
+      return NextResponse.redirect(new URL('/studio?drive=already', callbackOrigin));
     }
   } catch {
-    return NextResponse.json({ error: 'Could not read the Drive connection.' }, { status: 500 });
+    return NextResponse.redirect(new URL('/studio?drive=error', callbackOrigin));
   }
 
   const state = newOAuthState();
   const response = NextResponse.redirect(buildDriveAuthUrl(config, state));
   response.cookies.set(OAUTH_STATE_COOKIE, sealStateCookie(state, user.id, config.encryptionKey), {
     httpOnly: true,
-    secure: true,
+    secure: callbackOrigin.startsWith('https://'),
     sameSite: 'lax',
     path: '/api/google/drive',
     maxAge: OAUTH_STATE_MAX_AGE

@@ -5,7 +5,7 @@ import { Card } from '@/components/ui/card';
 
 export const metadata: Metadata = {
   title: 'Workflow',
-  description: 'MUSAIX Pro — For musicians, producers, and creators. sterlai.com',
+  description: 'How work moves through MUSAIX Pro, including the Canvas path of Reference, Prompt, Project, and Export.',
 };
 
 const steps = ['Ideas', 'Research', 'Create', 'Record', 'Develop', 'Visualize', 'Export'];

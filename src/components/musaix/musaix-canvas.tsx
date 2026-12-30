@@ -303,7 +303,7 @@ export function MusaixCanvas() {
     <main className="min-h-screen bg-[#07070a] px-5 py-6 text-zinc-100 md:px-8">
       <div className="mx-auto max-w-7xl">
         <header className="mb-6 rounded-3xl border border-zinc-800 bg-linear-to-br from-zinc-950 to-zinc-900 p-6 shadow-2xl">
-          <p className="text-xs uppercase tracking-[0.35em] text-[var(--bc-gold)]">Musaix Pro v0.1</p>
+          <p className="text-xs uppercase tracking-[0.35em] text-[var(--bc-gold)]">MUSAIX Pro v0.1</p>
           <div className="mt-3 flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
             <div>
               <h1 className="text-3xl font-bold md:text-5xl">Canvas</h1>

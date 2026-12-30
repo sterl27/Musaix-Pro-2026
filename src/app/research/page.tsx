@@ -5,8 +5,8 @@ import { getResearchProviderReport } from '@/lib/artist-research/providers';
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-  title: 'Artist research · Musaix Pro',
-  description: 'Look up a public artist record and keep craft analysis blocked until real sources and an authorized non-Vercel model provider exist.',
+  title: 'Artist research',
+  description: 'Look up a public artist record from MusicBrainz, English Wikipedia, or Wikidata, keep your own notes, and download a brief.',
 };
 
 export default function ResearchPage() {

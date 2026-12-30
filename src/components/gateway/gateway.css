@@ -769,3 +769,27 @@
     display: none;
   }
 }
+
+.auth-legal a {
+  color: var(--bc-gold, #e3bf88);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.legal-doc h2 {
+  margin: 2rem 0 0.5rem;
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+.legal-doc ul {
+  max-width: 40rem;
+  margin: 0.5rem 0 0;
+  padding-left: 1.25rem;
+  color: var(--muted);
+  line-height: 1.6;
+}
+
+.legal-doc li + li {
+  margin-top: 0.35rem;
+}

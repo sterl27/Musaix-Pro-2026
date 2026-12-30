@@ -5,7 +5,7 @@ import { Card } from '@/components/ui/card';
 
 export const metadata: Metadata = {
   title: 'Features',
-  description: 'MUSAIX Pro — For musicians, producers, and creators. sterlai.com',
+  description: 'Studio, Audio, Canvas, Research, Visualizer, and Module One: what each room in MUSAIX Pro does.',
 };
 
 const rooms = [

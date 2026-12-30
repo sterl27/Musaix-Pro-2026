@@ -34,7 +34,7 @@ test('2-Track recorder: sequencer, count-in take, MP3 beat detection, mix + MIDI
 
   await page.goto('/studio');
   // Existing studio is intact and the recorder is mounted below it.
-  await expect(page.getByRole('heading', { name: 'Musaix Pro' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'MUSAIX Pro' })).toBeVisible();
   const studio = page.getByTestId('two-track');
   await studio.scrollIntoViewIfNeeded();
   await expect(studio.getByRole('heading', { name: '2-Track Recorder' })).toBeVisible();

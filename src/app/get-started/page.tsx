@@ -5,7 +5,7 @@ import { Card } from '@/components/ui/card';
 
 export const metadata: Metadata = {
   title: 'Get Started',
-  description: 'MUSAIX Pro — For musicians, producers, and creators. sterlai.com',
+  description: 'Open the MUSAIX Pro workspace, create an account, or sign in to start Module One, your brief.',
 };
 
 export default function GetStartedPage() {
