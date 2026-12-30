@@ -59,7 +59,7 @@ export function ActionPanel({
         <button type="button" onClick={onSaveReference} disabled={!canPersist || busy} className="rounded-xl bg-zinc-100 px-4 py-3 text-sm font-semibold text-zinc-950 hover:bg-white disabled:cursor-not-allowed disabled:opacity-40">
           Save Reference
         </button>
-        <button type="button" onClick={onGeneratePrompt} disabled={busy} className="rounded-xl bg-pink-600 px-4 py-3 text-sm font-semibold text-white hover:bg-pink-500 disabled:cursor-not-allowed disabled:opacity-40">
+        <button type="button" onClick={onGeneratePrompt} disabled={busy} className="rounded-xl bc-btn-primary px-4 py-3 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-40">
           Generate Prompt
         </button>
         <button
@@ -79,7 +79,7 @@ export function ActionPanel({
         <p className="text-xs uppercase tracking-[0.25em] text-zinc-500">Status</p>
         <p className="mt-2">{status}</p>
         {signInHref ? (
-          <Link href={signInHref} className="mt-2 inline-block font-semibold text-pink-400 hover:text-pink-300">
+          <Link href={signInHref} className="mt-2 inline-block font-semibold text-[var(--bc-gold)]">
             Sign in to generate →
           </Link>
         ) : null}

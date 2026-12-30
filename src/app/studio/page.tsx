@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import {
   Bell,
@@ -17,6 +18,7 @@ import {
   Terminal,
   Wifi,
 } from 'lucide-react';
+import { DriveNotice } from '@/components/studio/drive-notice';
 import { TwoTrackStudio } from '@/components/two-track/two-track-studio';
 
 const patches = [
@@ -72,7 +74,7 @@ function ParticleCore() {
         <h2 className="text-2xl font-light uppercase tracking-[0.08em] text-[#c7b2a0]">Audioweaver</h2>
         <div className="flex gap-2 text-sm font-black text-[#e8ad70]">
           <span className="rounded-md border border-[#e8ad70] px-2 py-1">A/A</span>
-          <span className="rounded-md border border-[#56493d] px-2 py-1 text-[#685a4f]">B/B</span>
+          <span className="rounded-md border border-[#56493d] px-2 py-1 text-[var(--bc-text-muted)]">B/B</span>
         </div>
       </div>
 
@@ -106,14 +108,24 @@ function ParticleCore() {
   );
 }
 
+export const metadata: Metadata = {
+  title: 'Studio',
+  description: 'The Audioweaver cockpit and a two-track recorder. Play, record, and export in the browser.'
+};
+
 export default function StudioPage() {
   return (
     <main className="min-h-screen bg-[#0b0b0a] text-[#eee2cd]">
       <div className="flex min-h-screen overflow-hidden border-x border-[#352b23] bg-[linear-gradient(90deg,rgba(255,255,255,0.03)_1px,transparent_1px),radial-gradient(circle_at_top_left,rgba(247,167,93,0.11),transparent_34%),#090909] bg-size-[28px_28px,100%_100%,100%_100%]">
         <aside className="flex w-24 flex-col items-center justify-between border-r border-[#3d3128] bg-[#11100f]/88 py-7">
           <div className="flex flex-col gap-10">
-            {navItems.map(([name, Icon]) => (
-              <Link key={name as string} href={name === 'Library' ? '/canvas' : name === 'Transport' ? '/studio#two-track' : '/studio'} className="group flex flex-col items-center gap-2 text-[#c9a98a] hover:text-[#ffbd78]">
+            {navItems.map(([name, Icon]) => name === 'Market' || name === 'Agents' ? (
+              <span key={name as string} aria-disabled="true" title="Not available yet" className="flex flex-col items-center gap-2 text-[#c9a98a] opacity-50">
+                <Icon className="h-5 w-5" />
+                <span className="text-[10px] font-black uppercase tracking-wider">{name as string}</span>
+              </span>
+            ) : (
+              <Link key={name as string} href={name === 'Library' ? '/audio' : name === 'Transport' ? '/studio#two-track' : '/studio'} aria-current={name === 'Mixer' ? 'page' : undefined} className="group flex flex-col items-center gap-2 text-[#c9a98a] hover:text-[#ffbd78]">
                 <Icon className="h-5 w-5" />
                 <span className="text-[10px] font-black uppercase tracking-wider">{name as string}</span>
               </Link>
@@ -126,9 +138,10 @@ export default function StudioPage() {
         </aside>
 
         <section className="flex flex-1 flex-col">
+          <DriveNotice />
           <header className="flex h-20 items-center justify-between border-b border-[#3d3128] px-9">
             <div className="flex items-baseline gap-7">
-              <h1 className="text-5xl font-black uppercase tracking-tight text-[#ffb26f] drop-shadow-[0_0_14px_rgba(255,178,111,0.2)]">Musaix Pro</h1>
+              <h1 className="text-5xl font-black uppercase tracking-tight text-[#ffb26f] drop-shadow-[0_0_14px_rgba(255,178,111,0.2)]">MUSAIX Pro</h1>
               <span className="h-8 border-l border-[#4d3d31]" />
               <p className="text-2xl font-semibold uppercase tracking-[0.32em] text-[#f0a765]">Audioweaver Plugin</p>
             </div>
@@ -170,8 +183,8 @@ export default function StudioPage() {
               </div>
 
               <div className="mt-4 grid grid-cols-2 border-t border-[#4a3d31] pt-8 text-center text-[9px] uppercase text-[#8f7b67]">
-                <div>MIDI CC<br /><span className="text-[#55483e]">Record</span></div>
-                <div>Monitor<br /><span className="text-[#55483e]">Input</span></div>
+                <div>MIDI CC<br /><span className="text-[var(--bc-text-muted)]">Record</span></div>
+                <div>Monitor<br /><span className="text-[var(--bc-text-muted)]">Input</span></div>
               </div>
 
               <div className="mt-16 flex items-center justify-between border-t border-[#4a3d31] pt-7">
@@ -187,7 +200,7 @@ export default function StudioPage() {
 
             <section className="rounded-md border border-[#514334] bg-[#171514]/92 p-6">
               <h3 className="text-sm font-black uppercase tracking-wide text-[#cdb8a1]">Patch Browser</h3>
-              <div className="mt-4 flex items-center gap-3 rounded-md border border-[#2d2927] bg-black/70 px-4 py-3 text-[#706861]">
+              <div className="mt-4 flex items-center gap-3 rounded-md border border-[#2d2927] bg-black/70 px-4 py-3 text-[var(--bc-text-muted)]">
                 <Search className="h-5 w-5" />
                 <span>Search...</span>
               </div>
@@ -226,9 +239,9 @@ export default function StudioPage() {
             <TwoTrackStudio />
           </div>
 
-          <footer className="flex h-8 items-center justify-between border-t border-[#3d3128] px-7 text-[10px] uppercase tracking-widest text-[#6f5f51]">
+          <footer className="flex h-8 items-center justify-between border-t border-[#3d3128] px-7 text-[10px] uppercase tracking-widest text-[var(--bc-text-muted)]">
             <span>Status: <b className="text-[#74ff67]">Connected</b></span>
-            <span>Documentation · Privacy Policy · Changelog · © 2026 Musaix Technologies</span>
+            <span><Link href="/privacy" className="underline-offset-4 hover:underline">Privacy Policy</Link> · <Link href="/terms" className="underline-offset-4 hover:underline">Terms</Link> · © 2026 MUSAIX Pro</span>
           </footer>
         </section>
       </div>

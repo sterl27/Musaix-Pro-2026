@@ -20,7 +20,7 @@ describe('SiteNav', () => {
       const view = render(<SiteNav />);
       const links = within(screen.getByRole('navigation', { name: 'Workspace' })).getAllByRole('link');
       expect(links.map(link => link.getAttribute('href'))).toEqual(SITE_LINKS.map(link => link.href));
-      expect(screen.getByRole('link', { name: /MUSAIX PRO/ })).toHaveAttribute('href', '/home');
+      expect(screen.getByRole('link', { name: /MUSAIX Pro/ })).toHaveAttribute('href', '/home');
       view.unmount();
     }
   });

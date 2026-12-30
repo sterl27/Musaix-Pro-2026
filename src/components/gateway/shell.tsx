@@ -1,24 +1,15 @@
 import Link from 'next/link';
+import { FOOTER_LINKS } from '@/components/site/footer-links';
 import './gateway.css';
 
 export function GatewayFooter() {
   return (
     <footer className="gw-footer">
-      <p>Musaix Pro. AI is the instrument, never the hand.</p>
+      <p>MUSAIX Pro · sterlai.com</p>
       <nav aria-label="Footer">
-        <Link href="/investors#loop">The loop</Link>
-        <Link href="/investors#module-one">Module One</Link>
-        <Link href="/investors#workbench">Workbench</Link>
-        <Link href="/sign-in">Sign in</Link>
-        <Link href="/sign-up?next=/brief">Get early access</Link>
-        <Link href="/audio">Audio</Link>
-        <Link href="/studio">Studio</Link>
-        <Link href="/canvas">Canvas</Link>
-        <Link href="/research">Research</Link>
-        <Link href="/visualizer">Visualizer</Link>
-        <Link href="/privacy">Privacy</Link>
-        <Link href="/terms">Terms</Link>
-        <Link href="/cockpit">Build status</Link>
+        {FOOTER_LINKS.map(link => (
+          <Link key={link.href} href={link.href}>{link.name}</Link>
+        ))}
       </nav>
     </footer>
   );

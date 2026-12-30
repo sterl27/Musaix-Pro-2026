@@ -1,6 +1,6 @@
 import { ImageResponse } from 'next/og';
 
-export const alt = 'Musaix Pro. AI is the instrument, never the hand.';
+export const alt = 'MUSAIX Pro. AI is the instrument, never the hand.';
 export const size = { width: 1200, height: 630 };
 export const contentType = 'image/png';
 

@@ -8,3 +8,11 @@ export function originFromHost(host: string | null, proto: string | null): strin
   const scheme = local ? 'http' : proto === 'http' ? 'http' : 'https';
   return `${scheme}://${value}`;
 }
+
+/** Public origin of a route-handler request, from the forwarded host, limited to known hosts. */
+export function originFromRequest(request: Request): string {
+  const url = new URL(request.url);
+  const host = request.headers.get('x-forwarded-host') ?? request.headers.get('host') ?? url.host;
+  const proto = request.headers.get('x-forwarded-proto') ?? url.protocol.replace(':', '');
+  return originFromHost(host, proto);
+}

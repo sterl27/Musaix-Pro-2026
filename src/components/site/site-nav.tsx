@@ -71,7 +71,7 @@ function AccountLinks({ account, mobile }: { account: Account; mobile?: boolean 
       <Button asChild variant="ghost" className={cn('text-muted-foreground hover:text-foreground', mobile && 'justify-start')}>
         <Link href="/sign-in">Sign in</Link>
       </Button>
-      <Button asChild className="font-bold">
+      <Button asChild className="bc-cta font-bold">
         <Link href="/sign-up?next=/brief">Get early access</Link>
       </Button>
     </div>
@@ -87,7 +87,7 @@ export function SiteNav() {
   if (isLandingRoute(pathname)) return null;
 
   return (
-    <header className="site-nav relative z-[70] border-b border-border bg-background/95 backdrop-blur">
+    <header className="site-nav relative z-[70] border-b border-[rgba(66,66,68,0.55)] bg-[var(--bc-bg)]">
       <a
         href="#content"
         className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-3 focus:z-[80] focus:rounded-md focus:bg-primary focus:px-3 focus:py-2 focus:text-primary-foreground"
@@ -95,10 +95,19 @@ export function SiteNav() {
         Skip to content
       </a>
       <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-4 px-4 md:px-8">
-        <Link href={APP_HOME_PATH} className="shrink-0 text-lg font-extrabold tracking-tight text-foreground" aria-current={pathname === APP_HOME_PATH ? 'page' : undefined}>
-          MUSAIX <span className="text-secondary">PRO</span>
+        <Link href={APP_HOME_PATH} className="bc-brand shrink-0" aria-current={pathname === APP_HOME_PATH ? 'page' : undefined} aria-label="MUSAIX Pro, sterlai.com">
+          <svg viewBox="0 0 32 28" width="28" height="24" aria-hidden="true" focusable="false">
+            <rect x="1.2" y="10" width="2.6" height="8" rx="1.3" />
+            <rect x="6.4" y="6" width="2.6" height="16" rx="1.3" />
+            <rect x="11.6" y="2" width="2.6" height="24" rx="1.3" />
+            <rect x="16.8" y="7" width="2.6" height="14" rx="1.3" />
+            <rect x="22" y="4" width="2.6" height="20" rx="1.3" />
+            <rect x="27.2" y="9" width="2.6" height="10" rx="1.3" />
+          </svg>
+          <span>MUSAIX Pro</span>
+          <span className="bc-brand-domain" aria-hidden="true">sterlai.com</span>
         </Link>
-        <nav aria-label="Workspace" className="hidden items-center gap-1 md:flex">
+        <nav aria-label="Workspace" className="hidden items-center gap-1 xl:flex">
           {SITE_LINKS.map(link => {
             const current = isCurrent(pathname, link.href);
             return (
@@ -110,18 +119,18 @@ export function SiteNav() {
             );
           })}
         </nav>
-        <div className="hidden items-center md:flex">
+        <div className="hidden items-center xl:flex">
           <AccountLinks account={account} />
         </div>
         <Sheet open={open} onOpenChange={setOpen}>
           <SheetTrigger asChild>
-            <Button variant="outline" size="icon" className="md:hidden" aria-label="Open menu">
+            <Button variant="outline" size="icon" className="xl:hidden" aria-label="Open menu">
               <Menu />
             </Button>
           </SheetTrigger>
-          <SheetContent side="left" className="flex h-full w-full max-w-full flex-col overflow-hidden border-border sm:max-w-sm">
+          <SheetContent side="left" className="bc-sheet flex h-full w-full max-w-full flex-col overflow-hidden border-border sm:max-w-sm">
             <SheetHeader className="shrink-0 pr-8 text-left">
-              <SheetTitle>Musaix Pro</SheetTitle>
+              <SheetTitle>MUSAIX Pro</SheetTitle>
               <SheetDescription>Every room, one menu.</SheetDescription>
             </SheetHeader>
             <nav aria-label="Mobile workspace" className="mt-6 flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto overscroll-contain pb-6">

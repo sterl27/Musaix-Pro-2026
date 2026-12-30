@@ -1,36 +1,41 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { GatewayFooter } from '@/components/gateway/shell';
 
 export const metadata: Metadata = {
   title: 'Build status',
+  description: 'Build status for MUSAIX Pro.',
   robots: { index: false, follow: false }
 };
 
 export default function CockpitPage() {
   return (
-    <main className="flex min-h-screen items-center justify-center bg-[radial-gradient(circle_at_top_left,rgba(255,178,111,0.16),transparent_34%),#07070a] px-6 text-zinc-100">
-      <section className="max-w-3xl rounded-3xl border border-[#4d3d31] bg-[#11100f]/90 p-8 shadow-2xl">
-        <p className="text-xs uppercase tracking-[0.35em] text-[#ffb26f]">Musaix Pro v0.1</p>
-        <h1 className="mt-4 break-words text-4xl font-black uppercase tracking-tight text-white sm:text-5xl">Audioweaver cockpit is live.</h1>
-        <p className="mt-4 text-zinc-400">Studio is the operating shell. Canvas remains locked to Reference → Prompt → Project → Export.</p>
+    <main className="bc-cockpit flex min-h-screen flex-col">
+      <div className="flex flex-1 items-center justify-center px-6 py-12">
+      <section className="max-w-3xl border p-8">
+        <p className="bc-kicker">MUSAIX Pro v0.1</p>
+        <h1 className="mt-4 break-words text-4xl font-black sm:text-5xl">Audioweaver cockpit is live.</h1>
+        <p className="mt-4">Studio is the operating shell. Canvas remains locked to Reference → Prompt → Project → Export.</p>
         <div className="mt-7 flex flex-wrap gap-3">
-          <Link href="/" className="inline-flex rounded-xl border border-[#4d3d31] px-5 py-3 text-base font-bold text-[#ffb26f]">
-            Back to Musaix Pro
+          <Link href="/" className="inline-flex px-5 py-3 text-base font-bold">
+            Back to MUSAIX Pro
           </Link>
-          <Link href="/audio" className="inline-flex rounded-xl bg-[#9f1239] px-5 py-3 text-base font-bold text-white">
+          <Link href="/audio" className="inline-flex px-5 py-3 text-base font-bold">
             Open Audio
           </Link>
-          <Link href="/studio" className="inline-flex rounded-xl bg-[#ffb26f] px-5 py-3 text-base font-black uppercase tracking-widest text-black hover:bg-[#ffd19d]">
+          <Link href="/studio" className="bc-primary-cta inline-flex px-5 py-3 text-base font-black tracking-widest">
             Open Studio
           </Link>
-          <Link href="/canvas" className="inline-flex rounded-xl border border-[#4d3d31] px-5 py-3 text-base font-black uppercase tracking-widest text-[#ffb26f] hover:bg-[#1a1511]">
+          <Link href="/canvas" className="inline-flex px-5 py-3 text-base font-black tracking-widest">
             Open Canvas
           </Link>
-          <Link href="/research" className="inline-flex rounded-xl border border-[#4d3d31] px-5 py-3 text-base font-black uppercase tracking-widest text-[#ffb26f] hover:bg-[#1a1511]">
+          <Link href="/research" className="inline-flex px-5 py-3 text-base font-black tracking-widest">
             Artist research
           </Link>
         </div>
       </section>
+      </div>
+      <GatewayFooter />
     </main>
   );
 }

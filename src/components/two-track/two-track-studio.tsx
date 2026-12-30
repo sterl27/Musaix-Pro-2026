@@ -638,7 +638,7 @@ export function TwoTrackStudio() {
         </div>
       </div>
 
-      <p className="mt-4 text-[10px] uppercase tracking-widest text-[#6f5f51]">Space = play/stop · R = record · Mic needs https or localhost · Use headphones to keep the beat out of your take</p>
+      <p className="mt-4 text-[10px] uppercase tracking-widest text-[var(--bc-text-muted)]">Space = play/stop · R = record · Mic needs https or localhost · Use headphones to keep the beat out of your take</p>
     </section>
   );
 }
