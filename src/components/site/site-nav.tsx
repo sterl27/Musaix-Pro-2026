@@ -18,6 +18,7 @@ export const SITE_LINKS = [
   { href: '/canvas', name: 'Canvas' },
   { href: '/research', name: 'Research' },
   { href: '/visualizer', name: 'Visualizer' },
+  { href: '/lyric-map', name: 'Lyric Map' },
   { href: '/brief', name: 'Module One' }
 ] as const;
 
@@ -98,11 +99,11 @@ export function SiteNav() {
         <Link href={APP_HOME_PATH} className="shrink-0 text-lg font-extrabold tracking-tight text-foreground" aria-current={pathname === APP_HOME_PATH ? 'page' : undefined}>
           MUSAIX <span className="text-secondary">PRO</span>
         </Link>
-        <nav aria-label="Workspace" className="hidden items-center gap-1 md:flex">
+        <nav aria-label="Workspace" className="hidden min-w-0 flex-1 items-center gap-1 overflow-x-auto md:flex">
           {SITE_LINKS.map(link => {
             const current = isCurrent(pathname, link.href);
             return (
-              <Button key={link.href} asChild variant="ghost" className={cn('text-muted-foreground hover:text-foreground', current && 'text-foreground underline decoration-primary decoration-2 underline-offset-8')}>
+              <Button key={link.href} asChild variant="ghost" className={cn('shrink-0 text-muted-foreground hover:text-foreground', current && 'text-foreground underline decoration-primary decoration-2 underline-offset-8')}>
                 <Link href={link.href} aria-current={current ? 'page' : undefined}>
                   {link.name}
                 </Link>
