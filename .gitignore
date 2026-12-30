@@ -35,3 +35,5 @@ e2e/screenshots/
 # Python
 __pycache__/
 .pytest_cache/
+.venv/
+services/audio-api/.venv/

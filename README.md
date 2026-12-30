@@ -22,13 +22,13 @@ Musaix Canvas v0.1 remains locked to a small production path:
 Reference -> Prompt -> Project -> Export
 ```
 
-The audio-analysis layer extends that foundation into real track intelligence:
+The audio-analysis layer extends that foundation into real track intelligence. That loop is the `/audio` path in this branch:
 
 ```txt
 Upload audio -> Extract metrics -> Store JSON -> Generate AI summary -> Export report
 ```
 
-No agent swarm yet. No Pinecone, Chroma, Spotify OAuth, Ableton bridge, automatic Google Drive sync, or multi-agent orchestration until the core analysis loop ships.
+No agent swarm yet. No Pinecone, Chroma, Spotify OAuth, Ableton bridge, automatic Google Drive sync, or multi-agent orchestration. The core analysis loop is the shipped path.
 
 ## Stack
 
@@ -47,6 +47,10 @@ No agent swarm yet. No Pinecone, Chroma, Spotify OAuth, Ableton bridge, automati
 
 - `/` — launch page
 - `/canvas` — Musaix Canvas
+- `/audio` — upload, save, measure, summarize, and export a track report
+- `/api/audio/analyze` — signed-in measurement of a stored track
+- `/api/audio/reports` — latest saved report for a track
+- `/api/audio/export` — JSON or Markdown download of that report
 - `/research` — public artist lookup. Catalog only; craft synthesis is off
 - `/visualizer` — public in-browser music visualizer (microphone or a local file)
 - `/api/generate-prompt` — structured prompt generation route
@@ -61,6 +65,8 @@ No agent swarm yet. No Pinecone, Chroma, Spotify OAuth, Ableton bridge, automati
 ```env
 NEXT_PUBLIC_SUPABASE_URL=https://xexzplnyzblflucfvbwt.supabase.co
 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=
+NEXT_PUBLIC_SUPABASE_CAPTCHA_SITE_KEY=
+NEXT_PUBLIC_SUPABASE_CAPTCHA_PROVIDER=hcaptcha
 SUPABASE_SERVICE_ROLE_KEY=
 AI_GATEWAY_API_KEY=
 MUSAIX_MODEL=openai/gpt-5.5
@@ -72,6 +78,7 @@ GOOGLE_OAUTH_CLIENT_ID=
 GOOGLE_OAUTH_CLIENT_SECRET=
 GOOGLE_TOKEN_ENCRYPTION_KEY=
 MUSAIX_AUDIO_API_URL=http://localhost:8080
+MUSAIX_AUDIO_API_KEY=
 NEXT_PUBLIC_APP_URL=http://localhost:3000
 ```
 
@@ -165,11 +172,23 @@ Setup:
 
 Open `/audio` (also available from the home page and player dock). Drop one WAV/MP3, up to 100 MiB, for local playback. The single global player keeps its queue, time, volume and playback across client-side navigation to Studio and Canvas. Local files are not uploaded until **Save to library** is selected.
 
-Configure the existing `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, then sign in with an existing email/password account to save tracks. The repository uses the existing private `musaix-audio` bucket and `musaix_tracks`; it does not create a second catalog or use service-role credentials. Signed playback links last 15 minutes and are renewed on expiry after rechecking ownership. Signing out/account changes clear private playback and queued private tracks.
+Configure the existing `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, then sign in at `/sign-in?next=/audio` to save tracks. This project’s Supabase Auth requires a captcha token, so email sign-in uses the captcha-aware `/sign-in` page. Set `NEXT_PUBLIC_SUPABASE_CAPTCHA_SITE_KEY` when bot protection is on. The repository uses the existing private `musaix-audio` bucket and `musaix_tracks`; it does not create a second catalog or use service-role credentials. Signed playback links last 15 minutes and are renewed on expiry after rechecking ownership. Signing out/account changes clear private playback and queued private tracks.
 
-Use Node.js 22+ and `npm ci`. Verify with `npm run test:run`, `npm run typecheck`, `npm run lint`, and `npm run build`. For real media/navigation tests: `npx playwright install chromium`, `npm run build`, then `npm run test:e2e`. Tests generate an in-memory WAV; no private music is committed.
+## Track analysis loop
 
-The Next application lives in `src/`; legacy standalone demo files at the root are preserved but excluded from its typecheck. Metering, MIR reports, stems and agent interpretation remain later milestones. See `docs/audio-runtime-verification.md` for measured checks and limits.
+After a track is saved, **Track analysis** on `/audio` runs the core loop:
+
+1. The signed-in owner’s stored file is read from the private `musaix-audio` bucket.
+2. `POST` `{MUSAIX_AUDIO_API_URL}/analyze` measures the file with Librosa. The Next.js app does not invent metrics.
+3. The measurement is stored on `musaix_audio_reports`. The `musaix_tracks` row gets duration and `analyzed`. An existing studio tempo is left unchanged; a missing tempo is filled from the measurement.
+4. If `AI_GATEWAY_API_KEY`, `GOOGLE_GENERATIVE_AI_API_KEY`, or `OPENAI_API_KEY` is set, a model writes a summary from those metrics only. If no key is set, or the model fails, the metrics stay visible and the UI says the summary was not generated.
+5. **Export JSON** or **Export Markdown** downloads the report. Filenames use `musaix-track-report-…` and do not include an artist name.
+
+Run the Python audio service on port 8080 before analyzing. In development, a missing `MUSAIX_AUDIO_API_URL` defaults to `http://127.0.0.1:8080`. In production the URL must be set; analysis fails closed instead of calling localhost. Set the same `MUSAIX_AUDIO_API_KEY` on the Next.js app and the audio worker. The worker rejects `/analyze` unless that credential is configured and the request sends it, and it checks that credential before reading the upload. The worker measures at most 12 minutes of decoded audio, rejects a native decode that would exceed its memory limit, runs that measurement in a separate process, and stops it after 110 seconds. A non-positive tempo is shown as unavailable. LUFS and true peak are not measured in this loop.
+
+Use Node.js 22+ and `npm ci`. Verify with `npm run test:run`, `npm run typecheck`, `npm run lint`, and `npm run build`. For the audio API, `python -m pytest -q` in `services/audio-api`. For real media/navigation tests: `npx playwright install chromium`, `npm run build`, then `npm run test:e2e`. Tests generate an in-memory WAV; no private music is committed.
+
+The Next application lives in `src/`; legacy standalone demo files at the root are preserved but excluded from its typecheck. Waveform and spectral plots, stems, and agent interpretation remain later milestones. See `docs/audio-runtime-verification.md` for measured checks and limits.
 
 ## Visualizer
 

@@ -22,7 +22,7 @@ const rooms: readonly HomeRoom[] = [
     href: '/audio',
     index: '02',
     name: 'Audio',
-    line: 'Drop one song. The player stays with you through Studio and Canvas until you choose to save it.',
+    line: 'Drop one song, save it, measure it, read the summary, and export the report. The player stays with you through Studio and Canvas.',
   },
   {
     href: '/canvas',
