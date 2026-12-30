@@ -5,14 +5,15 @@ import { Inter } from 'next/font/google';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { APP_HOME_PATH } from '@/lib/auth/paths';
 import { cn } from '@/lib/utils';
 import './modern-landing.css';
 
 const inter = Inter({ subsets: ['latin'], display: 'swap' });
 
 /** The front door's one way in. The previous 3D front door used the same destination. */
-const START_HREF = APP_HOME_PATH;
+const START_HREF = '/get-started';
+const WORKFLOW_HREF = '/workflow';
+const FEATURES_HREF = '/features';
 
 function WaveMark({ className }: { className?: string }) {
   return (
@@ -70,8 +71,8 @@ const FEATURES = [
 
 /**
  * Front door: Cinematic Studio / Black & Champagne.
- * Overview and Features are in-page anchors; Workflow and Get Started lead to
- * the app home (/home), the same destination the previous front door used.
+ * Overview stays on this page. Features, Workflow, and Get Started lead to the
+ * /features, /workflow, and /get-started pages, and /get-started leads on to /home.
  */
 export function ModernLanding() {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -133,8 +134,8 @@ export function ModernLanding() {
 
           <nav className="mm-nav-desktop" aria-label="Primary">
             <a href="#overview">Overview</a>
-            <a href="#features">Features</a>
-            <Link href={START_HREF}>Workflow</Link>
+            <Link href={FEATURES_HREF}>Features</Link>
+            <Link href={WORKFLOW_HREF}>Workflow</Link>
             <Button asChild variant="outline" className="mm-btn mm-btn-header">
               <Link href={START_HREF}>Get Started</Link>
             </Button>
@@ -163,10 +164,10 @@ export function ModernLanding() {
           <a href="#overview" onClick={() => closeMenu(false)}>
             Overview
           </a>
-          <a href="#features" onClick={() => closeMenu(false)}>
+          <Link href={FEATURES_HREF} onClick={() => closeMenu(false)}>
             Features
-          </a>
-          <Link href={START_HREF} onClick={() => closeMenu(false)}>
+          </Link>
+          <Link href={WORKFLOW_HREF} onClick={() => closeMenu(false)}>
             Workflow
           </Link>
           <Button asChild variant="outline" className="mm-btn mm-btn-header mm-mobile-menu-cta">
@@ -195,7 +196,7 @@ export function ModernLanding() {
                   <Link href={START_HREF}>Get Started</Link>
                 </Button>
                 <Button asChild variant="outline" className="mm-btn mm-btn-secondary">
-                  <a href="#features">Explore Features</a>
+                  <Link href={FEATURES_HREF}>Explore Features</Link>
                 </Button>
               </div>
             </div>

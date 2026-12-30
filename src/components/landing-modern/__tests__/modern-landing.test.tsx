@@ -30,14 +30,14 @@ describe('Black & Champagne front door', () => {
     expect(screen.queryByRole('navigation', { name: 'Workspace' })).not.toBeInTheDocument();
   });
 
-  it('wires Get Started and Workflow to the existing app home, and Explore Features to the cards', () => {
+  it('wires Get Started, Workflow, Features, and Explore Features to their pages', () => {
     render(<LandingRoute />);
     for (const link of screen.getAllByRole('link', { name: 'Get Started' })) {
-      expect(link).toHaveAttribute('href', '/home');
+      expect(link).toHaveAttribute('href', '/get-started');
     }
-    expect(screen.getByRole('link', { name: 'Workflow' })).toHaveAttribute('href', '/home');
-    expect(screen.getByRole('link', { name: 'Explore Features' })).toHaveAttribute('href', '#features');
-    expect(screen.getByRole('link', { name: 'Features' })).toHaveAttribute('href', '#features');
+    expect(screen.getByRole('link', { name: 'Workflow' })).toHaveAttribute('href', '/workflow');
+    expect(screen.getByRole('link', { name: 'Explore Features' })).toHaveAttribute('href', '/features');
+    expect(screen.getByRole('link', { name: 'Features' })).toHaveAttribute('href', '/features');
     expect(screen.getByRole('link', { name: 'Overview' })).toHaveAttribute('href', '#overview');
   });
 
