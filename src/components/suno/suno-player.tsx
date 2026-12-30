@@ -212,6 +212,8 @@ export function SunoPlayer() {
             <p className="suno-status" role="status">Loading @{player.handle} library…</p>
           ) : player.libraryError || player.error ? (
             <p className="suno-status" data-error={Boolean(player.error)} role="status">{player.error ?? player.libraryError}</p>
+          ) : player.fallbackNotice ? (
+            <p className="suno-status" role="status">{player.fallbackNotice}</p>
           ) : null}
 
           {drawerOpen ? (
