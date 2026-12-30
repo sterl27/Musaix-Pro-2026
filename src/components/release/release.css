@@ -1,0 +1,34 @@
+.release-page .release-grid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:32px;align-items:start}
+.release-page .release-list .audio-tracklist li{gap:10px}
+.release-page .release-list li.release-active{border-color:#ee2b5b55;background:#ee2b5b0d}
+.release-page .release-pick{flex:1;min-width:0;background:none;border:0;padding:0;color:inherit;text-align:left;cursor:pointer}
+.release-page .release-status{white-space:nowrap}
+.release-page .release-queued{color:#f5c26b;border-color:#f5c26b33}
+.release-page .release-processing{color:#b9a2f5;border-color:#b9a2f544}
+.release-page .release-completed{color:#7ee2b8;border-color:#7ee2b833}
+.release-page .release-failed{color:#ffadb9;border-color:#ffadb944}
+.release-page .release-detail h2{display:flex;align-items:center;gap:8px}
+.release-page .release-progress{height:6px;border-radius:999px;background:#ffffff10;overflow:hidden;margin:18px 0 6px}
+.release-page .release-progress>div{height:100%;background:linear-gradient(90deg,#8b5cf6,#ee2b5b);transition:width .6s ease}
+.release-page .release-warn{color:#f5c26b;font-size:13px;line-height:1.6;margin:12px 0}
+.release-page .release-warn code,.release-page .release-limits code{font-family:ui-monospace,Menlo,monospace;font-size:12px;color:#e9d7ff}
+.release-page .release-stats{margin-top:20px}
+.release-page .release-stats dd{font-size:20px}
+.release-page .release-sections{display:flex;gap:3px;height:28px;margin:18px 0 4px;border-radius:8px;overflow:hidden}
+.release-page .release-sections span{background:#b9a2f5;min-width:4px}
+.release-page .release-sections span.loudest{background:#ee2b5b}
+.release-page .release-lyrics{margin-top:18px;border:1px solid #ffffff10;border-radius:14px;padding:14px 18px}
+.release-page .release-lyrics summary{cursor:pointer;font-size:13px;color:#dddde6}
+.release-page .release-lyrics pre{white-space:pre-wrap;font-family:inherit;font-size:13px;line-height:1.7;color:#d6d6e0;max-height:320px;overflow:auto;margin:12px 0 0}
+.release-page .release-matches h3{font-size:13px;margin:16px 0 8px}
+.release-page .release-matches ul,.release-page .release-limits{margin:0;padding-left:18px;font-size:12px;color:#c0b9d2;line-height:1.7}
+.release-page .release-limits{margin-top:14px;color:#8f8f9b}
+.release-page .release-notes{margin-top:28px;border-top:1px solid #ffffff10;padding-top:20px}
+.release-page .release-notes textarea{min-height:320px;font-family:ui-monospace,Menlo,monospace;font-size:13px}
+.release-page .release-checklist{list-style:none;padding:0;margin:16px 0 0;display:grid;gap:8px}
+.release-page .release-checklist label{display:flex;gap:10px;align-items:flex-start;font-size:13px;color:#e6e6ee;line-height:1.5;cursor:pointer}
+.release-page .release-checklist input{accent-color:#ee2b5b;margin-top:3px}
+.release-page .release-spin{animation:release-spin 1s linear infinite}
+@keyframes release-spin{to{transform:rotate(360deg)}}
+@media(max-width:900px){.release-page .release-grid{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){.release-page .release-spin{animation:none}.release-page .release-progress>div{transition:none}}

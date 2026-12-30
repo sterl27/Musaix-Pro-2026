@@ -1,0 +1,14 @@
+# Install torch with CUDA FIRST (setup-windows.ps1 does this):
+#   pip install torch torchaudio --index-url https://download.pytorch.org/whl/cu128
+numpy>=1.26
+scipy>=1.12
+soundfile>=0.12
+librosa>=0.11
+pyloudnorm>=0.1.1
+requests>=2.32
+python-dotenv>=1.0
+# GPU models
+audio-separator[gpu]>=0.40   # Demucs htdemucs_ft stems (onnxruntime-gpu extra)
+audioread>=3.0              # needed by audio-separator, not pulled in by it
+transformers>=5.0,<6     # Whisper large-v3 lyrics + LAION CLAP sound-alikes
+accelerate>=1.0
