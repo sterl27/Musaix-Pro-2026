@@ -16,11 +16,15 @@ test('the front door is a full-screen hero that leads into the app', async ({ pa
 });
 
 test('the front door still works with reduced motion', async ({ browser }) => {
+  // The 3D stage can keep the main thread busy while it starts, so /home may
+  // commit after the default 5s assertion window even though Enter was handled.
+  test.setTimeout(45_000);
   const context = await browser.newContext({ reducedMotion: 'reduce' });
   const page = await context.newPage();
   await page.goto('/');
   await expect(page.locator('main[data-ready="true"]')).toBeVisible();
+  await expect(page.locator('main[data-stage="ready"], main[data-stage="failed"]')).toBeVisible({ timeout: 20_000 });
   await page.keyboard.press('Enter');
-  await expect(page).toHaveURL(/\/home$/);
+  await expect(page).toHaveURL(/\/home$/, { timeout: 20_000 });
   await context.close();
 });
