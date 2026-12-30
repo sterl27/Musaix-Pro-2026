@@ -18,8 +18,18 @@ function measurementContentType(filename: string, blobType: string): string {
   const lower = filename.toLowerCase();
   if (lower.endsWith('.mp3')) return 'audio/mpeg';
   if (lower.endsWith('.wav')) return 'audio/wav';
+  if (lower.endsWith('.m4a') || lower.endsWith('.mp4')) return 'audio/mp4';
+  if (lower.endsWith('.aac')) return 'audio/aac';
+  if (lower.endsWith('.ogg') || lower.endsWith('.oga')) return 'audio/ogg';
+  if (lower.endsWith('.flac')) return 'audio/flac';
+  if (lower.endsWith('.webm')) return 'audio/webm';
   if (blobType === 'audio/mpeg' || blobType === 'audio/wav' || blobType === 'audio/x-wav') return blobType;
   return blobType;
+}
+
+export function workerApiKey(env: Record<string, string | undefined> = process.env): string | null {
+  const key = env.MUSAIX_AUDIO_API_KEY?.trim();
+  return key || null;
 }
 
 export const DEFAULT_MEASURE_TIMEOUT_MS = 110_000;
@@ -42,6 +52,10 @@ export async function measureAudioFile(
   if (options.timeoutMs !== undefined && options.timeoutMs < MIN_MEASURE_TIMEOUT_MS) {
     throw new AudioApiError('The request ran out of time before measurement could start. No metrics were invented.', 504);
   }
+  const workerKey = workerApiKey();
+  if (!workerKey) {
+    throw new AudioApiError('Audio measurement is not configured. Set MUSAIX_AUDIO_API_KEY for the Python audio service.');
+  }
 
   // Storage downloads often arrive untyped or as application/octet-stream.
   // The Python service rejects those types, so send the type that matches the stored file.
@@ -54,10 +68,15 @@ export async function measureAudioFile(
     response = await (options.fetchImpl ?? fetch)(`${url}/analyze`, {
       method: 'POST',
       body,
+      headers: { Authorization: `Bearer ${workerKey}` },
       signal: AbortSignal.timeout(measurementTimeoutMs(options.timeoutMs))
     });
   } catch {
     throw new AudioApiError('The audio measurement service did not answer. No metrics were invented.');
+  }
+
+  if (response.status === 401 || response.status === 403) {
+    throw new AudioApiError('The audio measurement service rejected the request. No metrics were invented.', 503);
   }
 
   if (!response.ok) {

@@ -78,6 +78,7 @@ GOOGLE_OAUTH_CLIENT_ID=
 GOOGLE_OAUTH_CLIENT_SECRET=
 GOOGLE_TOKEN_ENCRYPTION_KEY=
 MUSAIX_AUDIO_API_URL=http://localhost:8080
+MUSAIX_AUDIO_API_KEY=
 NEXT_PUBLIC_APP_URL=http://localhost:3000
 ```
 
@@ -179,11 +180,11 @@ After a track is saved, **Track analysis** on `/audio` runs the core loop:
 
 1. The signed-in owner’s stored file is read from the private `musaix-audio` bucket.
 2. `POST` `{MUSAIX_AUDIO_API_URL}/analyze` measures the file with Librosa. The Next.js app does not invent metrics.
-3. The measurement is stored on `musaix_audio_reports`, and the `musaix_tracks` row gets duration, tempo, and `analyzed`.
+3. The measurement is stored on `musaix_audio_reports`. The `musaix_tracks` row gets duration and `analyzed`. An existing studio tempo is left unchanged; a missing tempo is filled from the measurement.
 4. If `AI_GATEWAY_API_KEY`, `GOOGLE_GENERATIVE_AI_API_KEY`, or `OPENAI_API_KEY` is set, a model writes a summary from those metrics only. If no key is set, or the model fails, the metrics stay visible and the UI says the summary was not generated.
 5. **Export JSON** or **Export Markdown** downloads the report. Filenames use `musaix-track-report-…` and do not include an artist name.
 
-Run the Python audio service on port 8080 before analyzing. In development, a missing `MUSAIX_AUDIO_API_URL` defaults to `http://127.0.0.1:8080`. In production the URL must be set; analysis fails closed instead of calling localhost. LUFS and true peak are not measured in this loop.
+Run the Python audio service on port 8080 before analyzing. In development, a missing `MUSAIX_AUDIO_API_URL` defaults to `http://127.0.0.1:8080`. In production the URL must be set; analysis fails closed instead of calling localhost. Set the same `MUSAIX_AUDIO_API_KEY` on the Next.js app and the audio worker. The worker rejects `/analyze` unless that credential is configured and the request sends it. The worker measures at most 12 minutes of decoded audio. LUFS and true peak are not measured in this loop.
 
 Use Node.js 22+ and `npm ci`. Verify with `npm run test:run`, `npm run typecheck`, `npm run lint`, and `npm run build`. For the audio API, `python -m pytest -q` in `services/audio-api`. For real media/navigation tests: `npx playwright install chromium`, `npm run build`, then `npm run test:e2e`. Tests generate an in-memory WAV; no private music is committed.
 

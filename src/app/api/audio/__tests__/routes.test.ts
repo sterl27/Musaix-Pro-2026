@@ -55,7 +55,10 @@ function clientFor(track: Record<string, unknown> | null, report: Record<string,
       })
     })
   }));
-  const update = vi.fn(() => ({ eq: () => ({ eq: async () => ({ error: null }) }) }));
+  const update = vi.fn((patch: Record<string, unknown>) => {
+    void patch;
+    return { eq: () => ({ eq: async (): Promise<{ error: { message: string } | null }> => ({ error: null }) }) };
+  });
   const maybeSingle = vi.fn(async () => ({ data: track, error: null }));
   const reportMaybe = vi.fn(async () => ({ data: report, error: null }));
   const from = vi.fn((table: string) => {
@@ -88,6 +91,7 @@ describe('audio analysis routes', () => {
   const originalGemini = process.env.GOOGLE_GENERATIVE_AI_API_KEY;
   const originalOpenAi = process.env.OPENAI_API_KEY;
   const originalAudio = process.env.MUSAIX_AUDIO_API_URL;
+  const originalAudioKey = process.env.MUSAIX_AUDIO_API_KEY;
 
   beforeEach(() => {
     mocks.signedInAudioUser.mockReset();
@@ -95,6 +99,7 @@ describe('audio analysis routes', () => {
     delete process.env.GOOGLE_GENERATIVE_AI_API_KEY;
     delete process.env.OPENAI_API_KEY;
     process.env.MUSAIX_AUDIO_API_URL = 'http://audio.test';
+    process.env.MUSAIX_AUDIO_API_KEY = 'worker-secret';
     vi.stubGlobal('fetch', vi.fn());
   });
 
@@ -105,6 +110,7 @@ describe('audio analysis routes', () => {
     if (originalGemini === undefined) delete process.env.GOOGLE_GENERATIVE_AI_API_KEY; else process.env.GOOGLE_GENERATIVE_AI_API_KEY = originalGemini;
     if (originalOpenAi === undefined) delete process.env.OPENAI_API_KEY; else process.env.OPENAI_API_KEY = originalOpenAi;
     if (originalAudio === undefined) delete process.env.MUSAIX_AUDIO_API_URL; else process.env.MUSAIX_AUDIO_API_URL = originalAudio;
+    if (originalAudioKey === undefined) delete process.env.MUSAIX_AUDIO_API_KEY; else process.env.MUSAIX_AUDIO_API_KEY = originalAudioKey;
   });
 
   it('rejects unsigned analysis before reading a track', async () => {
@@ -236,6 +242,58 @@ describe('audio analysis routes', () => {
     expect(fetch).not.toHaveBeenCalled();
     expect(fake.insertReport).not.toHaveBeenCalled();
     dateSpy.mockRestore();
+  });
+
+  it('keeps a stored m4a extension when measuring', async () => {
+    const fake = clientFor({ id: 'track-1', user_id: 'user-1', title: 'Studio beat', audio_path: 'user-1/track-1.m4a', status: 'uploaded', tempo_bpm: 92 });
+    mocks.signedInAudioUser.mockResolvedValue({ client: fake.client, user: { id: 'user-1' } });
+    vi.mocked(fetch).mockResolvedValue(new Response(JSON.stringify(measurement), { status: 200 }));
+
+    const response = await analyze(new Request('https://sterlai.com/api/audio/analyze', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ trackId: 'track-1' })
+    }));
+    expect(response.status).toBe(200);
+    const sent = vi.mocked(fetch).mock.calls[0]?.[1] as { body: FormData; headers: { Authorization: string } };
+    expect((sent.body.get('file') as File).name).toBe('Studio beat.m4a');
+    expect(sent.headers.Authorization).toBe('Bearer worker-secret');
+    expect(fake.update).toHaveBeenCalledWith(expect.objectContaining({ status: 'analyzed', duration_sec: 1.1 }));
+    expect(fake.update.mock.calls[0]?.[0]).toEqual(expect.not.objectContaining({ tempo_bpm: expect.anything() }));
+  });
+
+  it('does not mark an analyzed track failed when re-analysis cannot reach the worker', async () => {
+    const fake = clientFor({ id: 'track-1', user_id: 'user-1', title: 'Night sketch', audio_path: 'user-1/track-1.wav', status: 'analyzed', tempo_bpm: 120 });
+    mocks.signedInAudioUser.mockResolvedValue({ client: fake.client, user: { id: 'user-1' } });
+    vi.mocked(fetch).mockRejectedValue(new Error('offline'));
+
+    const response = await analyze(new Request('https://sterlai.com/api/audio/analyze', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ trackId: 'track-1' })
+    }));
+    expect(response.status).toBe(503);
+    expect(await response.json()).toEqual({ error: 'The audio measurement service did not answer. No metrics were invented.' });
+    expect(fake.update).not.toHaveBeenCalled();
+    expect(fake.insertReport).not.toHaveBeenCalled();
+  });
+
+  it('returns the saved report when the track status update fails', async () => {
+    const fake = clientFor({ id: 'track-1', user_id: 'user-1', title: 'Night sketch', audio_path: 'user-1/track-1.wav', status: 'uploaded' });
+    fake.update.mockImplementation(() => ({ eq: () => ({ eq: async () => ({ error: { message: 'status write failed' } }) }) }));
+    mocks.signedInAudioUser.mockResolvedValue({ client: fake.client, user: { id: 'user-1' } });
+    vi.mocked(fetch).mockResolvedValue(new Response(JSON.stringify(measurement), { status: 200 }));
+
+    const response = await analyze(new Request('https://sterlai.com/api/audio/analyze', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ trackId: 'track-1' })
+    }));
+    const body = await response.json() as { report?: { id: string }; error?: string };
+    expect(response.status).toBe(200);
+    expect(body.report?.id).toBe('report-1');
+    expect(body.error).toBeUndefined();
+    expect(fake.insertReport).toHaveBeenCalledTimes(1);
   });
 
   it('refuses another user track and a path outside the owner folder', async () => {

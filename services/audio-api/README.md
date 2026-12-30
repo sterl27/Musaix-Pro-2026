@@ -43,7 +43,7 @@ Returns service health.
 
 ### `POST /analyze`
 
-Accepts an audio file and returns extracted metrics.
+Accepts an audio file and returns extracted metrics. `MUSAIX_AUDIO_API_KEY` must be set, and the request must send `Authorization: Bearer <key>`. Missing configuration returns 503. A missing or wrong credential returns 401. Files longer than 12 minutes are rejected after a bounded decode.
 
 Response:
 

@@ -1,4 +1,4 @@
-import { AUDIO_BUCKET, MAX_ANALYSIS_BYTES, ownedAudioPath } from '@/lib/audio/analysis-contract';
+import { AUDIO_BUCKET, MAX_ANALYSIS_BYTES, ownedAudioPath, storedAudioFilename } from '@/lib/audio/analysis-contract';
 import { signedInAudioUser, unauthorized } from '@/lib/audio/analysis-session';
 import { saveTrackReport, updateTrackReportSummary } from '@/lib/audio/analysis-store';
 import { summarizeMeasurement } from '@/lib/audio/analysis-summary';
@@ -49,7 +49,8 @@ export async function POST(request: Request) {
   if (download.error || !download.data) return jsonError('Unable to read the stored audio.', 502);
   if (download.data.size > MAX_ANALYSIS_BYTES) return jsonError('Audio must be 100 MB or smaller.', 413);
 
-  const filename = track.audio_path.endsWith('.mp3') ? `${track.title || 'track'}.mp3` : `${track.title || 'track'}.wav`;
+  const filename = storedAudioFilename(track.audio_path, track.title || 'track');
+  if (!filename) return jsonError('This stored file type cannot be measured.', 415);
 
   const measureTimeoutMs = remainingAfterSaveBufferMs(startedAt);
   if (measureTimeoutMs < MIN_MEASURE_TIMEOUT_MS) {
@@ -65,6 +66,7 @@ export async function POST(request: Request) {
       trackId: track.id,
       title: track.title,
       measurement,
+      existingTempoBpm: track.tempo_bpm,
       summary: {
         status: 'unavailable',
         reason: 'Metrics are saved. A summary was not generated yet.'
@@ -91,8 +93,13 @@ export async function POST(request: Request) {
       });
     }
   } catch (caught) {
-    if (!measured) {
-      await session.client.from('musaix_tracks').update({ status: 'failed' }).eq('id', track.id).eq('user_id', session.user.id);
+    const fileRejected = caught instanceof AudioApiError && (caught.status === 400 || caught.status === 413 || caught.status === 415);
+    if (!measured && fileRejected && track.status !== 'analyzed') {
+      try {
+        await session.client.from('musaix_tracks').update({ status: 'failed' }).eq('id', track.id).eq('user_id', session.user.id);
+      } catch {
+        // Keep the original analysis error if the status write fails.
+      }
     }
     if (caught instanceof AudioApiError) return jsonError(caught.message, caught.status);
     return jsonError(caught instanceof Error ? caught.message : 'Analysis failed.', 500);

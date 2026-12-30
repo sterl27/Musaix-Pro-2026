@@ -109,4 +109,44 @@ describe('track analysis panel', () => {
     expect(screen.getByText('120')).toBeInTheDocument();
     vi.unstubAllGlobals();
   });
+
+  it('keeps the saved report when analyze again fails', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo) => {
+      const url = String(input);
+      if (url.includes('/api/audio/reports')) {
+        return new Response(JSON.stringify({
+          report: {
+            id: 'report-1',
+            trackId: 'track-1',
+            title: 'Night sketch',
+            createdAt: '2026-12-30T00:00:00Z',
+            measurement: {
+              filename: 'Night sketch.wav',
+              sample_rate: 22050,
+              duration_seconds: 1.1,
+              metrics: {
+                rms_mean: 0.2,
+                rms_max: 0.4,
+                zero_crossing_rate_mean: 0.05,
+                spectral_centroid_mean: 1000,
+                spectral_rolloff_mean: 2000,
+                tempo_bpm: 120,
+                chroma_mean: [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+              }
+            },
+            summary: { status: 'unavailable', reason: 'No model key is configured. Metrics are real; a summary was not generated.' }
+          }
+        }), { status: 200 });
+      }
+      return new Response(JSON.stringify({ error: 'The audio measurement service did not answer. No metrics were invented.' }), { status: 503 });
+    }));
+
+    render(<TrackAnalysisPanel signedIn tracks={[track]} activeTrackId="track-1" onActiveTrackId={() => {}} />);
+    expect(await screen.findByText('BPM, measured')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Analyze again' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/No metrics were invented/);
+    expect(screen.getByText('120')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Export JSON' })).toBeEnabled();
+    vi.unstubAllGlobals();
+  });
 });

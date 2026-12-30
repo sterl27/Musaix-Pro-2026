@@ -44,7 +44,12 @@ export function TrackAnalysisPanel({
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const readGeneration = useRef(0);
+  const activeTrackIdRef = useRef(activeTrackId);
   const report = signedIn && activeTrackId && loaded?.trackId === activeTrackId ? loaded.report : null;
+
+  useEffect(() => {
+    activeTrackIdRef.current = activeTrackId;
+  }, [activeTrackId]);
 
   useEffect(() => {
     if (!signedIn || !activeTrackId) return;
@@ -82,11 +87,12 @@ export function TrackAnalysisPanel({
       });
       const body = await response.json() as { report?: MusaixTrackReport; error?: string };
       if (!response.ok || !body.report) throw new Error(body.error || 'Analysis failed.');
+      if (activeTrackIdRef.current !== trackId) return;
       setLoaded({ trackId, report: body.report });
       onAnalyzed?.();
       setMessage(body.report.summary.status === 'ready' ? 'Measured metrics and summary are ready.' : 'Measured metrics are ready. The summary was not generated.');
     } catch (caught) {
-      setLoaded({ trackId, report: null });
+      if (activeTrackIdRef.current !== trackId) return;
       setError(caught instanceof Error ? caught.message : 'Analysis failed.');
       setMessage('');
     } finally {

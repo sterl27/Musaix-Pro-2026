@@ -98,12 +98,22 @@ export function parseSummary(value: unknown): MusaixAnalysisSummary | null {
   };
 }
 
+export const STORED_AUDIO_EXTENSIONS = ['wav', 'mp3', 'm4a', 'aac', 'ogg', 'flac', 'webm'] as const;
+
+export function storedAudioFilename(audioPath: string, title: string): string | null {
+  const extension = audioPath.split('.').pop()?.toLowerCase() ?? '';
+  if (!STORED_AUDIO_EXTENSIONS.includes(extension as (typeof STORED_AUDIO_EXTENSIONS)[number])) return null;
+  const base = (title || 'track').trim() || 'track';
+  return `${base}.${extension}`;
+}
+
 export function strongestPitchClass(chroma: number[]): string {
+  if (!chroma.some(value => value > 0)) return 'Unavailable';
   let best = 0;
   for (let i = 1; i < chroma.length; i += 1) {
     if (chroma[i] > chroma[best]) best = i;
   }
-  return PITCH_CLASSES[best] ?? 'C';
+  return PITCH_CLASSES[best] ?? 'Unavailable';
 }
 
 export function ownedAudioPath(path: string | null | undefined, userId: string): path is string {

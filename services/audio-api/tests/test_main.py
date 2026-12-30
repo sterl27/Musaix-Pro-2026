@@ -4,6 +4,7 @@ import wave
 from pathlib import Path
 
 import numpy as np
+import pytest
 from fastapi.testclient import TestClient
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -11,6 +12,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from main import app  # noqa: E402
 
 client = TestClient(app)
+WORKER_KEY = "worker-secret"
+AUTH = {"Authorization": f"Bearer {WORKER_KEY}"}
+
+
+@pytest.fixture(autouse=True)
+def worker_credential(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("MUSAIX_AUDIO_API_KEY", WORKER_KEY)
 
 
 def _sine_wav(seconds: float = 1.0, sr: int = 22050) -> bytes:
@@ -32,7 +40,9 @@ def test_health() -> None:
 
 def test_analyze_valid_wav() -> None:
     response = client.post(
-        "/analyze", files={"file": ("tone.wav", _sine_wav(), "audio/wav")}
+        "/analyze",
+        files={"file": ("tone.wav", _sine_wav(), "audio/wav")},
+        headers=AUTH,
     )
     assert response.status_code == 200
     body = response.json()
@@ -42,14 +52,18 @@ def test_analyze_valid_wav() -> None:
 
 def test_analyze_rejects_non_audio_media_type() -> None:
     response = client.post(
-        "/analyze", files={"file": ("notes.txt", b"hello", "text/plain")}
+        "/analyze",
+        files={"file": ("notes.txt", b"hello", "text/plain")},
+        headers=AUTH,
     )
     assert response.status_code == 415
 
 
 def test_analyze_accepts_stored_wav_with_generic_media_type() -> None:
     response = client.post(
-        "/analyze", files={"file": ("tone.wav", _sine_wav(), "application/octet-stream")}
+        "/analyze",
+        files={"file": ("tone.wav", _sine_wav(), "application/octet-stream")},
+        headers=AUTH,
     )
     assert response.status_code == 200
     assert response.json()["duration_seconds"] > 0.9
@@ -57,11 +71,42 @@ def test_analyze_accepts_stored_wav_with_generic_media_type() -> None:
 
 def test_analyze_rejects_undecodable_audio() -> None:
     response = client.post(
-        "/analyze", files={"file": ("fake.wav", b"not really audio" * 64, "audio/wav")}
+        "/analyze",
+        files={"file": ("fake.wav", b"not really audio" * 64, "audio/wav")},
+        headers=AUTH,
     )
     assert response.status_code == 400
 
 
 def test_analyze_rejects_empty_upload() -> None:
-    response = client.post("/analyze", files={"file": ("empty.wav", b"", "audio/wav")})
+    response = client.post(
+        "/analyze",
+        files={"file": ("empty.wav", b"", "audio/wav")},
+        headers=AUTH,
+    )
     assert response.status_code == 400
+
+
+def test_analyze_rejects_missing_worker_credential() -> None:
+    response = client.post("/analyze", files={"file": ("tone.wav", _sine_wav(), "audio/wav")})
+    assert response.status_code == 401
+
+
+def test_analyze_rejects_unconfigured_worker_credential(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("MUSAIX_AUDIO_API_KEY", raising=False)
+    response = client.post(
+        "/analyze",
+        files={"file": ("tone.wav", _sine_wav(), "audio/wav")},
+        headers=AUTH,
+    )
+    assert response.status_code == 503
+
+
+def test_analyze_rejects_audio_longer_than_the_duration_limit(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("main.MAX_ANALYSIS_SECONDS", 0.4)
+    response = client.post(
+        "/analyze",
+        files={"file": ("tone.wav", _sine_wav(seconds=1.0), "audio/wav")},
+        headers=AUTH,
+    )
+    assert response.status_code == 413

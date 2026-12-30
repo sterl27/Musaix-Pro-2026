@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ownedAudioPath, parseMeasurement, parseSummary, strongestPitchClass } from '../analysis-contract';
+import { ownedAudioPath, parseMeasurement, parseSummary, storedAudioFilename, strongestPitchClass } from '../analysis-contract';
 import { exportReportJson, exportReportMarkdown, reportFilename } from '../analysis-export';
 import type { MusaixTrackReport } from '../analysis-contract';
 
@@ -40,6 +40,16 @@ describe('analysis contract', () => {
 
   it('names the strongest chroma class without calling it a key', () => {
     expect(strongestPitchClass(measurement.metrics.chroma_mean)).toBe('E');
+  });
+
+  it('does not invent a chroma class when the vector has no energy', () => {
+    expect(strongestPitchClass([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])).toBe('Unavailable');
+  });
+
+  it('keeps the stored audio extension for measurement', () => {
+    expect(storedAudioFilename('user-1/beat.m4a', 'Studio beat')).toBe('Studio beat.m4a');
+    expect(storedAudioFilename('user-1/track.wav', 'Night sketch')).toBe('Night sketch.wav');
+    expect(storedAudioFilename('user-1/notes.txt', 'Notes')).toBeNull();
   });
 });
 

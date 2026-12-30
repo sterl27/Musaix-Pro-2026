@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AudioApiError, audioApiUrl, measureAudioFile } from '../audio-api';
 
 const measurement = {
@@ -17,6 +17,17 @@ const measurement = {
 };
 
 describe('audio API client', () => {
+  const originalKey = process.env.MUSAIX_AUDIO_API_KEY;
+
+  beforeEach(() => {
+    process.env.MUSAIX_AUDIO_API_KEY = 'worker-secret';
+  });
+
+  afterEach(() => {
+    if (originalKey === undefined) delete process.env.MUSAIX_AUDIO_API_KEY;
+    else process.env.MUSAIX_AUDIO_API_KEY = originalKey;
+  });
+
   it('uses the configured worker URL and refuses a missing production URL', () => {
     expect(audioApiUrl({ MUSAIX_AUDIO_API_URL: 'https://audio.example/' })).toBe('https://audio.example');
     expect(audioApiUrl({ NODE_ENV: 'development' })).toBe('http://127.0.0.1:8080');
@@ -27,7 +38,10 @@ describe('audio API client', () => {
     const fetchImpl = vi.fn().mockResolvedValue(new Response(JSON.stringify(measurement), { status: 200 }));
     const result = await measureAudioFile(new Blob(['wav']), 'tone.wav', { url: 'http://audio.test', fetchImpl });
     expect(result.metrics.tempo_bpm).toBe(120);
-    expect(fetchImpl).toHaveBeenCalledWith('http://audio.test/analyze', expect.objectContaining({ method: 'POST' }));
+    expect(fetchImpl).toHaveBeenCalledWith('http://audio.test/analyze', expect.objectContaining({
+      method: 'POST',
+      headers: { Authorization: 'Bearer worker-secret' }
+    }));
     const sent = fetchImpl.mock.calls[0]?.[1] as { body: FormData };
     const uploaded = sent.body.get('file');
     expect(uploaded).toBeInstanceOf(Blob);
@@ -54,6 +68,16 @@ describe('audio API client', () => {
       url: 'http://audio.test',
       fetchImpl: vi.fn().mockResolvedValue(new Response(JSON.stringify({ filename: 'tone.wav' }), { status: 200 }))
     })).rejects.toThrow(/unexpected shape/);
+  });
+
+  it('does not call the worker when the measurement credential is missing', async () => {
+    delete process.env.MUSAIX_AUDIO_API_KEY;
+    const fetchImpl = vi.fn();
+    await expect(measureAudioFile(new Blob(['wav']), 'tone.wav', {
+      url: 'http://audio.test',
+      fetchImpl
+    })).rejects.toThrow(/MUSAIX_AUDIO_API_KEY/);
+    expect(fetchImpl).not.toHaveBeenCalled();
   });
 
   it('does not start measurement when the request has no time left', async () => {

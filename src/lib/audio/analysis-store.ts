@@ -65,6 +65,7 @@ export async function saveTrackReport(
     title: string;
     measurement: NonNullable<ReturnType<typeof parseMeasurement>>;
     summary: MusaixSummaryState;
+    existingTempoBpm?: number | null;
   }
 ): Promise<MusaixTrackReport> {
   const { data, error } = await client
@@ -83,16 +84,19 @@ export async function saveTrackReport(
     .single();
   if (error || !data) throw new Error(error?.message || 'Unable to save the analysis report.');
 
-  const { error: trackError } = await client
+  const trackPatch: { duration_sec: number; status: 'analyzed'; tempo_bpm?: number } = {
+    duration_sec: input.measurement.duration_seconds,
+    status: 'analyzed'
+  };
+  if (input.existingTempoBpm == null) {
+    trackPatch.tempo_bpm = input.measurement.metrics.tempo_bpm;
+  }
+
+  await client
     .from('musaix_tracks')
-    .update({
-      duration_sec: input.measurement.duration_seconds,
-      tempo_bpm: input.measurement.metrics.tempo_bpm,
-      status: 'analyzed'
-    })
+    .update(trackPatch)
     .eq('id', input.trackId)
     .eq('user_id', input.userId);
-  if (trackError) throw new Error(trackError.message || 'The report saved, but the track status did not update.');
 
   const report = reportFromRow(data as MusaixAudioReport, input.title);
   if (!report) throw new Error('The saved report could not be read back.');

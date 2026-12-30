@@ -18,6 +18,7 @@ export function AudioWorkspace() {
   const input = useRef<HTMLInputElement>(null);
   const mounted = useRef(true);
   const accountEpoch = useRef(0);
+  const accountKey = useRef<string | null>(null);
   const selection = useRef(0);
   const busyRef = useRef(false);
   const [reportAccount,setReportAccount]=useState<ReportAccount|null>(null);
@@ -32,11 +33,16 @@ export function AudioWorkspace() {
     try {
       const client=createClient(); clientRef.current=client;
       const {data}=client.auth.onAuthStateChange((_event,session)=>{
-        const epoch=++accountEpoch.current;
-        setUser(session?.user.email??(session?.user?'Signed in':null));setTracks([]);setActiveTrackId(null);
-        setReportAccount(current=>session?.user&&!session.user.is_anonymous?(current?.key===session.user.id?current:{client,key:session.user.id}):null);
+        const signedInUser=session?.user&&!session.user.is_anonymous?session.user:null;
+        const nextKey=signedInUser?.id??null;
+        const accountChanged=accountKey.current!==nextKey;
+        accountKey.current=nextKey;
+        const epoch=accountChanged?++accountEpoch.current:accountEpoch.current;
+        setUser(signedInUser?.email??(signedInUser?'Signed in':null));
+        if(accountChanged){setTracks([]);setActiveTrackId(null);}
+        setReportAccount(current=>signedInUser?(current?.key===signedInUser.id?current:{client,key:signedInUser.id}):null);
         // Defer auth-dependent requests outside the auth callback lock.
-        if(session?.user) void Promise.resolve().then(()=>new TrackRepository(client).listTracks()).then(rows=>{if(mounted.current&&epoch===accountEpoch.current)setTracks(rows);}).catch(e=>{if(mounted.current&&epoch===accountEpoch.current)setError(e.message);});
+        if(signedInUser) void Promise.resolve().then(()=>new TrackRepository(client).listTracks()).then(rows=>{if(mounted.current&&epoch===accountEpoch.current)setTracks(rows);}).catch(e=>{if(mounted.current&&epoch===accountEpoch.current)setError(e.message);});
       });
       off=()=>data.subscription.unsubscribe();
     } catch { /* Local audio remains available when cloud configuration is absent. */ }
@@ -82,7 +88,7 @@ export function AudioWorkspace() {
       <input ref={input} type="file" aria-label="Choose audio file" className="audio-sr-only" accept=".wav,.mp3,audio/wav,audio/mpeg" disabled={busy} onChange={event=>{void openFile(event.target.files?.[0]);event.target.value='';}}/>
     </section>
     <div className="audio-message" role={error?'alert':'status'}>{error||message}</div>
-    <TrackAnalysisPanel signedIn={Boolean(user)} tracks={tracks} activeTrackId={activeTrackId} onActiveTrackId={setActiveTrackId} onAnalyzed={()=>{void repository().listTracks().then(rows=>{if(mounted.current)setTracks(rows);}).catch(()=>{});}}/>
+    <TrackAnalysisPanel signedIn={Boolean(reportAccount)} tracks={tracks} activeTrackId={activeTrackId} onActiveTrackId={setActiveTrackId} onAnalyzed={()=>{const epoch=accountEpoch.current;void repository().listTracks().then(rows=>{if(mounted.current&&epoch===accountEpoch.current)setTracks(rows);}).catch(()=>{});}}/>
     <LyricAnalysisPanel songTempo={audio.track?songTempos[audio.track.id]??null:null} account={reportAccount} accountsAvailable={configured}/>
     <section className="audio-section" aria-label="Private library"><div className="audio-row"><h2>Your library</h2><span className="audio-section-note">{user?'Private · Only you':'Sign in to save your songs'}</span></div>
       {user?<div className="audio-row" style={{marginTop:16}}><span className="audio-section-note">{user}</span><button className="audio-secondary" disabled={busy} onClick={()=>void signOut()}><LogOut size={14}/>Sign out</button></div>:configured?<p className="audio-empty">Sign in to save a track, measure it, and export the report. <Link href="/sign-in?next=/audio">Sign in</Link> · <Link href="/sign-up?next=/audio">Create an account</Link></p>:<p className="audio-empty">Local playback is ready. Private library access needs cloud configuration.</p>}

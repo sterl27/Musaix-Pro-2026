@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import hmac
+import os
 import tempfile
 from pathlib import Path
 from typing import Any
@@ -7,7 +9,7 @@ from typing import Any
 import librosa
 import numpy as np
 import soundfile
-from fastapi import FastAPI, File, HTTPException, UploadFile, status
+from fastapi import FastAPI, File, Header, HTTPException, UploadFile, status
 from librosa.util.exceptions import ParameterError
 from pydantic import BaseModel
 
@@ -15,6 +17,7 @@ app = FastAPI(title="Musaix Audio API", version="0.1.0")
 
 UPLOAD_CHUNK_BYTES = 1024 * 1024
 MAX_UPLOAD_BYTES = 250 * 1024 * 1024
+MAX_ANALYSIS_SECONDS = 12 * 60
 ALLOWED_AUDIO_TYPES = {
     "audio/aac",
     "audio/flac",
@@ -66,8 +69,37 @@ def health() -> dict[str, str]:
     return {"status": "ok", "service": "musaix-audio-api"}
 
 
+def worker_credential() -> str:
+    return os.environ.get("MUSAIX_AUDIO_API_KEY", "").strip()
+
+
+def worker_authorized(authorization: str | None) -> bool:
+    expected = worker_credential()
+    if not expected:
+        return False
+    if not authorization or not authorization.startswith("Bearer "):
+        return False
+    provided = authorization.removeprefix("Bearer ").strip()
+    if len(provided) != len(expected):
+        return False
+    return hmac.compare_digest(provided, expected)
+
+
 @app.post("/analyze", response_model=AnalysisResponse)
-async def analyze_audio(file: UploadFile = File(...)) -> AnalysisResponse:
+async def analyze_audio(
+    file: UploadFile = File(...),
+    authorization: str | None = Header(default=None),
+) -> AnalysisResponse:
+    if not worker_credential():
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Audio measurement credential is not configured",
+        )
+    if not worker_authorized(authorization):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Audio measurement requires a worker credential",
+        )
     if not upload_media_type_allowed(file.content_type, file.filename):
         raise HTTPException(
             status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
@@ -97,7 +129,12 @@ async def analyze_audio(file: UploadFile = File(...)) -> AnalysisResponse:
             )
 
         try:
-            y, sr = librosa.load(tmp_path, sr=None, mono=True)
+            y, sr = librosa.load(
+                tmp_path,
+                sr=None,
+                mono=True,
+                duration=MAX_ANALYSIS_SECONDS + 0.25,
+            )
         except (
             EOFError,
             OSError,
@@ -118,6 +155,11 @@ async def analyze_audio(file: UploadFile = File(...)) -> AnalysisResponse:
             )
 
         duration = float(librosa.get_duration(y=y, sr=sr))
+        if duration > MAX_ANALYSIS_SECONDS:
+            raise HTTPException(
+                status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+                detail="Audio is longer than 12 minutes",
+            )
         rms = librosa.feature.rms(y=y)[0]
         zcr = librosa.feature.zero_crossing_rate(y)[0]
         centroid = librosa.feature.spectral_centroid(y=y, sr=sr)[0]
