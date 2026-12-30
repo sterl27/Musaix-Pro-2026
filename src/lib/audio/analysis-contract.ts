@@ -107,6 +107,10 @@ export function storedAudioFilename(audioPath: string, title: string): string | 
   return `${base}.${extension}`;
 }
 
+export function measuredTempoBpm(tempo: number): number | null {
+  return tempo > 0 ? tempo : null;
+}
+
 export function strongestPitchClass(chroma: number[]): string {
   if (!chroma.some(value => value > 0)) return 'Unavailable';
   let best = 0;

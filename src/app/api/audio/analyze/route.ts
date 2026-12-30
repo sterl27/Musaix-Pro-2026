@@ -73,7 +73,7 @@ export async function POST(request: Request) {
       }
     });
 
-    const summary = await summarizeMeasurement(measurement, track.title, process.env, remainingAfterSaveBufferMs(startedAt));
+    const summary = await summarizeMeasurement(measurement, process.env, remainingAfterSaveBufferMs(startedAt));
     try {
       const report = await updateTrackReportSummary(session.client, {
         userId: session.user.id,

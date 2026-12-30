@@ -102,6 +102,16 @@ def test_analyze_rejects_unconfigured_worker_credential(monkeypatch: pytest.Monk
     assert response.status_code == 503
 
 
+def test_analyze_stops_measurement_when_the_worker_deadline_expires(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("main.ANALYSIS_TIMEOUT_SECONDS", 0.01)
+    response = client.post(
+        "/analyze",
+        files={"file": ("tone.wav", _sine_wav(), "audio/wav")},
+        headers=AUTH,
+    )
+    assert response.status_code == 504
+
+
 def test_analyze_rejects_audio_longer_than_the_duration_limit(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("main.MAX_ANALYSIS_SECONDS", 0.4)
     response = client.post(

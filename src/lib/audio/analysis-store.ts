@@ -88,8 +88,9 @@ export async function saveTrackReport(
     duration_sec: input.measurement.duration_seconds,
     status: 'analyzed'
   };
-  if (input.existingTempoBpm == null) {
-    trackPatch.tempo_bpm = input.measurement.metrics.tempo_bpm;
+  const measuredTempo = input.measurement.metrics.tempo_bpm;
+  if (input.existingTempoBpm == null && measuredTempo > 0) {
+    trackPatch.tempo_bpm = measuredTempo;
   }
 
   await client

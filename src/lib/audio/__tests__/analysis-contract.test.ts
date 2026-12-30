@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ownedAudioPath, parseMeasurement, parseSummary, storedAudioFilename, strongestPitchClass } from '../analysis-contract';
+import { measuredTempoBpm, ownedAudioPath, parseMeasurement, parseSummary, storedAudioFilename, strongestPitchClass } from '../analysis-contract';
 import { exportReportJson, exportReportMarkdown, reportFilename } from '../analysis-export';
 import type { MusaixTrackReport } from '../analysis-contract';
 
@@ -42,6 +42,12 @@ describe('analysis contract', () => {
     expect(strongestPitchClass(measurement.metrics.chroma_mean)).toBe('E');
   });
 
+  it('treats a non-positive tempo as unavailable', () => {
+    expect(measuredTempoBpm(0)).toBeNull();
+    expect(measuredTempoBpm(-1)).toBeNull();
+    expect(measuredTempoBpm(94)).toBe(94);
+  });
+
   it('does not invent a chroma class when the vector has no energy', () => {
     expect(strongestPitchClass([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])).toBe('Unavailable');
   });
@@ -72,5 +78,17 @@ describe('report export', () => {
     expect(markdown).toContain('No AI summary is included');
     expect(markdown).toContain('LUFS and true peak were not measured');
     expect(reportFilename('track-1', 'json')).toBe('musaix-track-report-track-1.json');
+  });
+
+  it('exports a missing tempo as unavailable instead of 0 BPM', () => {
+    const silent: MusaixTrackReport = {
+      ...report,
+      measurement: { ...measurement, metrics: { ...measurement.metrics, tempo_bpm: 0 } }
+    };
+    expect(exportReportMarkdown(silent)).toContain('Tempo: Unavailable');
+    expect(exportReportMarkdown(silent)).not.toContain('Tempo: 0 BPM');
+    const json = JSON.parse(exportReportJson(silent)) as { measurement: { metrics: { tempo_bpm: number | null } }; tempo: string };
+    expect(json.measurement.metrics.tempo_bpm).toBeNull();
+    expect(json.tempo).toBe('unavailable');
   });
 });

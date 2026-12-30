@@ -1,4 +1,4 @@
-import { strongestPitchClass, type MusaixTrackReport } from './analysis-contract';
+import { measuredTempoBpm, strongestPitchClass, type MusaixTrackReport } from './analysis-contract';
 
 function formatNumber(value: number, digits = 3): string {
   return Number.isInteger(value) ? String(value) : value.toFixed(digits);
@@ -10,6 +10,7 @@ export function reportFilename(trackId: string, format: 'json' | 'markdown'): st
 }
 
 export function exportReportJson(report: MusaixTrackReport): string {
+  const tempo = measuredTempoBpm(report.measurement.metrics.tempo_bpm);
   return `${JSON.stringify({
     product: 'Musaix Pro',
     kind: 'track-analysis-report',
@@ -17,7 +18,14 @@ export function exportReportJson(report: MusaixTrackReport): string {
     trackId: report.trackId,
     title: report.title,
     createdAt: report.createdAt,
-    measurement: report.measurement,
+    measurement: {
+      ...report.measurement,
+      metrics: {
+        ...report.measurement.metrics,
+        tempo_bpm: tempo
+      }
+    },
+    tempo: tempo == null ? 'unavailable' : tempo,
     summary: report.summary
   }, null, 2)}\n`;
 }
@@ -42,7 +50,7 @@ export function exportReportMarkdown(report: MusaixTrackReport): string {
     '',
     `- Duration: ${formatNumber(measurement.duration_seconds, 2)} s`,
     `- Sample rate: ${measurement.sample_rate} Hz`,
-    `- Tempo: ${formatNumber(metrics.tempo_bpm, 1)} BPM`,
+    `- Tempo: ${measuredTempoBpm(metrics.tempo_bpm) == null ? 'Unavailable' : `${formatNumber(metrics.tempo_bpm, 1)} BPM`}`,
     `- RMS mean: ${formatNumber(metrics.rms_mean, 4)}`,
     `- RMS max: ${formatNumber(metrics.rms_max, 4)}`,
     `- Zero-crossing rate mean: ${formatNumber(metrics.zero_crossing_rate_mean, 4)}`,

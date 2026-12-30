@@ -1,9 +1,12 @@
 from __future__ import annotations
 
+import asyncio
 import hmac
+import multiprocessing
 import os
 import tempfile
 from pathlib import Path
+from queue import Empty
 from typing import Any
 
 import librosa
@@ -18,6 +21,7 @@ app = FastAPI(title="Musaix Audio API", version="0.1.0")
 UPLOAD_CHUNK_BYTES = 1024 * 1024
 MAX_UPLOAD_BYTES = 250 * 1024 * 1024
 MAX_ANALYSIS_SECONDS = 12 * 60
+ANALYSIS_TIMEOUT_SECONDS = 110
 ALLOWED_AUDIO_TYPES = {
     "audio/aac",
     "audio/flac",
@@ -62,6 +66,105 @@ class AnalysisResponse(BaseModel):
     sample_rate: int
     duration_seconds: float
     metrics: dict[str, Any]
+
+
+class MeasureError(Exception):
+    def __init__(self, status_code: int, detail: str) -> None:
+        super().__init__(detail)
+        self.status_code = status_code
+        self.detail = detail
+
+
+def measure_uploaded_file(path: str, max_seconds: float) -> dict[str, Any]:
+    try:
+        y, sr = librosa.load(
+            path,
+            sr=None,
+            mono=True,
+            duration=max_seconds + 0.25,
+        )
+    except (
+        EOFError,
+        OSError,
+        RuntimeError,
+        ValueError,
+        ParameterError,
+        soundfile.SoundFileError,
+    ) as exc:
+        raise MeasureError(status.HTTP_400_BAD_REQUEST, "Audio file could not be decoded") from exc
+
+    if y.size == 0:
+        raise MeasureError(status.HTTP_400_BAD_REQUEST, "Audio file contains no decodable samples")
+
+    duration = float(librosa.get_duration(y=y, sr=sr))
+    if duration > max_seconds:
+        raise MeasureError(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, "Audio is longer than 12 minutes")
+    rms = librosa.feature.rms(y=y)[0]
+    zcr = librosa.feature.zero_crossing_rate(y)[0]
+    centroid = librosa.feature.spectral_centroid(y=y, sr=sr)[0]
+    rolloff = librosa.feature.spectral_rolloff(y=y, sr=sr)[0]
+    chroma = librosa.feature.chroma_stft(y=y, sr=sr)
+    tempo, _ = librosa.beat.beat_track(y=y, sr=sr)
+
+    return {
+        "sample_rate": int(sr),
+        "duration_seconds": duration,
+        "metrics": {
+            "rms_mean": float(np.mean(rms)),
+            "rms_max": float(np.max(rms)),
+            "zero_crossing_rate_mean": float(np.mean(zcr)),
+            "spectral_centroid_mean": float(np.mean(centroid)),
+            "spectral_rolloff_mean": float(np.mean(rolloff)),
+            "tempo_bpm": float(np.asarray(tempo).item() if np.asarray(tempo).size == 1 else tempo),
+            "chroma_mean": [float(v) for v in np.mean(chroma, axis=1)],
+        },
+    }
+
+
+def _measure_worker(path: str, max_seconds: float, queue: Any) -> None:
+    try:
+        queue.put({"ok": True, "payload": measure_uploaded_file(path, max_seconds)})
+    except MeasureError as exc:
+        queue.put({"ok": False, "status": exc.status_code, "detail": exc.detail})
+    except Exception:
+        queue.put({"ok": False, "status": status.HTTP_500_INTERNAL_SERVER_ERROR, "detail": "Audio measurement failed"})
+
+
+def run_bounded_measurement(path: Path, max_seconds: float, timeout_seconds: float) -> dict[str, Any]:
+    context = multiprocessing.get_context("spawn")
+    queue: Any = context.Queue()
+    process = context.Process(target=_measure_worker, args=(str(path), max_seconds, queue))
+    process.start()
+    process.join(timeout_seconds)
+    if process.is_alive():
+        process.terminate()
+        process.join(2)
+        if process.is_alive():
+            process.kill()
+            process.join(2)
+        raise HTTPException(
+            status_code=status.HTTP_504_GATEWAY_TIMEOUT,
+            detail="Audio measurement ran out of time",
+        )
+    try:
+        result = queue.get(timeout=2)
+    except Empty as exc:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="Audio measurement failed",
+        ) from exc
+    if not result.get("ok"):
+        raise HTTPException(
+            status_code=int(result.get("status") or status.HTTP_502_BAD_GATEWAY),
+            detail=str(result.get("detail") or "Audio measurement failed"),
+        )
+    payload = result.get("payload")
+    if not isinstance(payload, dict):
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="Audio measurement failed",
+        )
+    return payload
 
 
 @app.get("/health")
@@ -128,60 +231,17 @@ async def analyze_audio(
                 detail="Audio upload is empty",
             )
 
-        try:
-            y, sr = librosa.load(
-                tmp_path,
-                sr=None,
-                mono=True,
-                duration=MAX_ANALYSIS_SECONDS + 0.25,
-            )
-        except (
-            EOFError,
-            OSError,
-            RuntimeError,
-            ValueError,
-            ParameterError,
-            soundfile.SoundFileError,
-        ) as exc:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Audio file could not be decoded",
-            ) from exc
-
-        if y.size == 0:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Audio file contains no decodable samples",
-            )
-
-        duration = float(librosa.get_duration(y=y, sr=sr))
-        if duration > MAX_ANALYSIS_SECONDS:
-            raise HTTPException(
-                status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
-                detail="Audio is longer than 12 minutes",
-            )
-        rms = librosa.feature.rms(y=y)[0]
-        zcr = librosa.feature.zero_crossing_rate(y)[0]
-        centroid = librosa.feature.spectral_centroid(y=y, sr=sr)[0]
-        rolloff = librosa.feature.spectral_rolloff(y=y, sr=sr)[0]
-        chroma = librosa.feature.chroma_stft(y=y, sr=sr)
-        tempo, _ = librosa.beat.beat_track(y=y, sr=sr)
-
-        metrics: dict[str, Any] = {
-            "rms_mean": float(np.mean(rms)),
-            "rms_max": float(np.max(rms)),
-            "zero_crossing_rate_mean": float(np.mean(zcr)),
-            "spectral_centroid_mean": float(np.mean(centroid)),
-            "spectral_rolloff_mean": float(np.mean(rolloff)),
-            "tempo_bpm": float(np.asarray(tempo).item() if np.asarray(tempo).size == 1 else tempo),
-            "chroma_mean": [float(v) for v in np.mean(chroma, axis=1)],
-        }
-
+        measured = await asyncio.to_thread(
+            run_bounded_measurement,
+            tmp_path,
+            MAX_ANALYSIS_SECONDS,
+            ANALYSIS_TIMEOUT_SECONDS,
+        )
         return AnalysisResponse(
             filename=file.filename or "uploaded-audio",
-            sample_rate=int(sr),
-            duration_seconds=duration,
-            metrics=metrics,
+            sample_rate=int(measured["sample_rate"]),
+            duration_seconds=float(measured["duration_seconds"]),
+            metrics=measured["metrics"],
         )
     finally:
         if tmp_path is not None:

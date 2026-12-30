@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { Download, Gauge } from 'lucide-react';
-import { strongestPitchClass, type MusaixTrackReport } from '@/lib/audio/analysis-contract';
+import { measuredTempoBpm, strongestPitchClass, type MusaixTrackReport } from '@/lib/audio/analysis-contract';
 import type { MusaixTrack } from '@/types/musaix-supabase';
 
 function formatNumber(value: number, digits = 3): string {
@@ -160,7 +160,7 @@ export function TrackAnalysisPanel({
         <div className="lyric-results">
           <dl className="lyric-stats">
             <div><dt>Duration</dt><dd>{formatNumber(report.measurement.duration_seconds, 2)}s</dd><span>{report.measurement.sample_rate} Hz</span></div>
-            <div><dt>Tempo</dt><dd>{formatNumber(metrics.tempo_bpm, 1)}</dd><span>BPM, measured</span></div>
+            <div><dt>Tempo</dt><dd>{measuredTempoBpm(metrics.tempo_bpm) == null ? 'Unavailable' : formatNumber(metrics.tempo_bpm, 1)}</dd><span>{measuredTempoBpm(metrics.tempo_bpm) == null ? 'not detected' : 'BPM, measured'}</span></div>
             <div><dt>RMS mean</dt><dd>{formatNumber(metrics.rms_mean, 4)}</dd><span>amplitude</span></div>
             <div><dt>RMS max</dt><dd>{formatNumber(metrics.rms_max, 4)}</dd><span>amplitude</span></div>
             <div><dt>Centroid</dt><dd>{formatNumber(metrics.spectral_centroid_mean, 0)}</dd><span>Hz</span></div>

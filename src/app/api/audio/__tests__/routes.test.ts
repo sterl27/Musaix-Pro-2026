@@ -278,6 +278,21 @@ describe('audio analysis routes', () => {
     expect(fake.insertReport).not.toHaveBeenCalled();
   });
 
+  it('does not write a zero tempo onto a track that has none', async () => {
+    const silent = { ...measurement, metrics: { ...measurement.metrics, tempo_bpm: 0 } };
+    const fake = clientFor({ id: 'track-1', user_id: 'user-1', title: 'Night sketch', audio_path: 'user-1/track-1.wav', status: 'uploaded', tempo_bpm: null });
+    mocks.signedInAudioUser.mockResolvedValue({ client: fake.client, user: { id: 'user-1' } });
+    vi.mocked(fetch).mockResolvedValue(new Response(JSON.stringify(silent), { status: 200 }));
+
+    const response = await analyze(new Request('https://sterlai.com/api/audio/analyze', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ trackId: 'track-1' })
+    }));
+    expect(response.status).toBe(200);
+    expect(fake.update.mock.calls[0]?.[0]).toEqual(expect.not.objectContaining({ tempo_bpm: expect.anything() }));
+  });
+
   it('returns the saved report when the track status update fails', async () => {
     const fake = clientFor({ id: 'track-1', user_id: 'user-1', title: 'Night sketch', audio_path: 'user-1/track-1.wav', status: 'uploaded' });
     fake.update.mockImplementation(() => ({ eq: () => ({ eq: async () => ({ error: { message: 'status write failed' } }) }) }));

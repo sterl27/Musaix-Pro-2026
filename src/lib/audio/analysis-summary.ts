@@ -1,6 +1,6 @@
 import { generateJsonWithGemini } from '@/lib/google/gemini';
 import { geminiConfig } from '@/lib/google/env';
-import { parseSummary, type MusaixAnalysisMeasurement, type MusaixSummaryState } from './analysis-contract';
+import { measuredTempoBpm, parseSummary, type MusaixAnalysisMeasurement, type MusaixAnalysisSummary, type MusaixSummaryState } from './analysis-contract';
 
 const SYSTEM_PROMPT =
   'You write a short producer note from measured audio metrics. Use only the numbers in the JSON. Do not invent tempo, key, loudness, LUFS, genre, lyrics, or structure that is not in the metrics. Do not name any recording artist. Return JSON with headline (string), overview (string), and notes (array of 2 to 4 short strings).';
@@ -20,12 +20,37 @@ export function summaryProvider(env: Record<string, string | undefined> = proces
   return null;
 }
 
-function userPrompt(measurement: MusaixAnalysisMeasurement, title: string): string {
+function summaryMetrics(measurement: MusaixAnalysisMeasurement) {
+  return {
+    sample_rate: measurement.sample_rate,
+    duration_seconds: measurement.duration_seconds,
+    metrics: {
+      rms_mean: measurement.metrics.rms_mean,
+      rms_max: measurement.metrics.rms_max,
+      zero_crossing_rate_mean: measurement.metrics.zero_crossing_rate_mean,
+      spectral_centroid_mean: measurement.metrics.spectral_centroid_mean,
+      spectral_rolloff_mean: measurement.metrics.spectral_rolloff_mean,
+      tempo_bpm: measuredTempoBpm(measurement.metrics.tempo_bpm),
+      chroma_mean: measurement.metrics.chroma_mean
+    }
+  };
+}
+
+function userPrompt(measurement: MusaixAnalysisMeasurement): string {
   return JSON.stringify({
-    title,
     instruction: 'Interpret these verified measurements only.',
-    measurement
+    measurement: summaryMetrics(measurement)
   });
+}
+
+export function summaryContradictsMeasurement(text: MusaixAnalysisSummary, measurement: MusaixAnalysisMeasurement): boolean {
+  const prose = [text.headline, text.overview, ...text.notes].join('\n');
+  if (/\bLUFS\b/i.test(prose) || /true[\s-]?peak/i.test(prose) || /\bdBTP\b/i.test(prose)) return true;
+  const tempo = measuredTempoBpm(measurement.metrics.tempo_bpm);
+  const claimed = [...prose.matchAll(/(\d+(?:\.\d+)?)\s*BPM/gi)].map(match => Number(match[1]));
+  if (claimed.some(value => !Number.isFinite(value))) return true;
+  if (tempo == null) return claimed.length > 0;
+  return claimed.some(value => Math.abs(value - tempo) > 1);
 }
 
 const DEFAULT_SUMMARY_TIMEOUT_MS = 45_000;
@@ -37,7 +62,6 @@ function summaryTimeoutMs(timeoutMs?: number): number {
 
 async function gatewaySummary(
   measurement: MusaixAnalysisMeasurement,
-  title: string,
   env: Record<string, string | undefined>,
   timeoutMs: number
 ): Promise<unknown> {
@@ -55,7 +79,7 @@ async function gatewaySummary(
       response_format: { type: 'json_object' },
       messages: [
         { role: 'system', content: SYSTEM_PROMPT },
-        { role: 'user', content: userPrompt(measurement, title) }
+        { role: 'user', content: userPrompt(measurement) }
       ]
     }),
     signal: AbortSignal.timeout(timeoutMs)
@@ -69,7 +93,6 @@ async function gatewaySummary(
 
 async function openaiSummary(
   measurement: MusaixAnalysisMeasurement,
-  title: string,
   env: Record<string, string | undefined>,
   timeoutMs: number
 ): Promise<unknown> {
@@ -88,7 +111,7 @@ async function openaiSummary(
       response_format: { type: 'json_object' },
       messages: [
         { role: 'system', content: SYSTEM_PROMPT },
-        { role: 'user', content: userPrompt(measurement, title) }
+        { role: 'user', content: userPrompt(measurement) }
       ]
     }),
     signal: AbortSignal.timeout(timeoutMs)
@@ -102,7 +125,6 @@ async function openaiSummary(
 
 export async function summarizeMeasurement(
   measurement: MusaixAnalysisMeasurement,
-  title: string,
   env: Record<string, string | undefined> = process.env,
   timeoutMs?: number
 ): Promise<MusaixSummaryState> {
@@ -125,18 +147,18 @@ export async function summarizeMeasurement(
     let raw: unknown;
     switch (selected.provider) {
       case 'gateway':
-        raw = await gatewaySummary(measurement, title, env, budget);
+        raw = await gatewaySummary(measurement, env, budget);
         break;
       case 'gemini':
         raw = await generateJsonWithGemini({
           system: SYSTEM_PROMPT,
-          prompt: userPrompt(measurement, title),
+          prompt: userPrompt(measurement),
           temperature: 0.2,
           signal: AbortSignal.timeout(budget)
         }, geminiConfig(env));
         break;
       case 'openai':
-        raw = await openaiSummary(measurement, title, env, budget);
+        raw = await openaiSummary(measurement, env, budget);
         break;
       default: {
         const exhaustive: never = selected.provider;
@@ -146,6 +168,9 @@ export async function summarizeMeasurement(
     const text = parseSummary(raw);
     if (!text) {
       return { status: 'unavailable', reason: 'The model returned a summary in the wrong shape. Metrics are unchanged.' };
+    }
+    if (summaryContradictsMeasurement(text, measurement)) {
+      return { status: 'unavailable', reason: 'The model summary contradicted the measured values. Metrics are unchanged.' };
     }
     return { status: 'ready', provider: selected.provider, model: selected.model, text };
   } catch {

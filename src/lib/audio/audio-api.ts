@@ -84,6 +84,9 @@ export async function measureAudioFile(
     if (response.status === 400 || response.status === 413 || response.status === 415) {
       throw new AudioApiError(detail.includes('decode') ? 'The audio file could not be decoded.' : 'The audio file was rejected by the measurement service.', response.status);
     }
+    if (response.status === 504) {
+      throw new AudioApiError('The audio measurement service ran out of time. No metrics were invented.', 504);
+    }
     throw new AudioApiError('The audio measurement service failed. No metrics were invented.', 502);
   }
 
