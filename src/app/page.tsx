@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { DeletedNotice } from '@/components/account/deleted-notice';
 import { ModernLanding } from '@/components/landing-modern/modern-landing';
 
 export const metadata: Metadata = {
@@ -7,5 +8,10 @@ export const metadata: Metadata = {
 };
 
 export default function LandingRoute() {
-  return <ModernLanding />;
+  return (
+    <>
+      <DeletedNotice />
+      <ModernLanding />
+    </>
+  );
 }

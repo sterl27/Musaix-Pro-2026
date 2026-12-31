@@ -59,11 +59,16 @@ function AccountLinks({ account, mobile }: { account: Account; mobile?: boolean 
   if (account === 'unknown') return <span className={mobile ? 'hidden' : 'w-24'} aria-hidden="true" />;
   if (account === 'signed-in') {
     return (
+      <div className={cn('flex items-center gap-1', mobile && 'flex-col items-stretch gap-2')}>
+      <Button asChild variant="ghost" className={cn('text-muted-foreground hover:text-foreground', mobile && 'w-full justify-start')}>
+        <Link href="/settings/account">Account</Link>
+      </Button>
       <form action={signOut}>
         <Button type="submit" variant="ghost" className={cn('text-muted-foreground hover:text-foreground', mobile && 'w-full justify-start')}>
           Sign out
         </Button>
       </form>
+      </div>
     );
   }
   return (

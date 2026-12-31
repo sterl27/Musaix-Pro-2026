@@ -68,13 +68,13 @@ export default function PrivacyPage() {
             is not sold, not used for advertising, and not sent to AI providers.
           </li>
           <li>
-            <strong>How to revoke access or delete it.</strong> Disconnecting Google Drive in MUSAIX Pro revokes the app&apos;s
-            access at Google and deletes the stored token. You can also remove access at{' '}
+            <strong>How to revoke access or delete it.</strong> You can disconnect Google Drive from the <Link href="/settings/account">Account</Link> page. Disconnecting
+            revokes the app&apos;s access at Google and deletes the stored token. You can also remove access at{' '}
             <a href="https://myaccount.google.com/permissions" rel="noreferrer">
               myaccount.google.com/permissions
             </a>
-            . Files already in your Drive stay there until you delete them. To ask for deletion of data stored in your MUSAIX Pro
-            account, contact [CONTACT EMAIL].
+            . Files already in your Drive stay there until you delete them. Deleting your account from the Account page
+            also disconnects Google Drive. To ask for deletion of data stored in your MUSAIX Pro account, contact [CONTACT EMAIL].
           </li>
         </ul>
         <p>
@@ -110,8 +110,10 @@ export default function PrivacyPage() {
 
         <h2>Your choices</h2>
         <p>
-          You can sign out at any time and reset your password from the sign-in page. To ask what is stored about you, or to ask
-          for it to be deleted, contact [CONTACT EMAIL].
+          You can sign out at any time and reset your password from the sign-in page. To delete your account yourself, open
+          the <Link href="/settings/account">Account</Link> page, choose Delete account, and type DELETE to confirm. This
+          disconnects Google Drive, deletes your saved briefs, Canvas work, lyric reports, and private audio files, and then
+          deletes your account. To ask what is stored about you, or to ask for it to be deleted, contact [CONTACT EMAIL].
         </p>
 
         <h2>Changes and contact</h2>

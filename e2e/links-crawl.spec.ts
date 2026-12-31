@@ -4,7 +4,7 @@ import { expect, test } from '@playwright/test';
 const routes = [
   '/', '/home', '/features', '/workflow', '/get-started', '/studio', '/audio', '/canvas', '/research', '/visualizer',
   '/brief', '/sign-in', '/sign-up', '/forgot-password', '/reset-password', '/investors', '/privacy', '/terms',
-  '/cockpit', '/architecture', '/this-route-does-not-exist',
+  '/cockpit', '/architecture', '/settings/account', '/this-route-does-not-exist',
 ];
 
 test('every link on every route resolves, and no link is a dead #', async ({ page, request, baseURL }) => {
